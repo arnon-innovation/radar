@@ -1,6 +1,6 @@
 # ADR 0003: A new Rails application shows the search
 
-Status: Proposed
+Status: Approved
 Date: 2026-12-27
 
 ## Context
