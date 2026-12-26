@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Starts the app on this computer with the keys saved by travel_radar/script/set_keys.rb.
+cd "$(dirname "$0")/.." || exit 1
+if [ -f ../travel_radar/.env ]; then
+  set -a
+  . ../travel_radar/.env
+  set +a
+fi
+exec bin/rails server "$@"

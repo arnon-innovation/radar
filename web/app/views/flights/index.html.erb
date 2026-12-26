@@ -1,0 +1,9 @@
+<% content_for :title, @submitted && @search.errors.empty? ? "#{@search.from} → #{@search.to} | Radar" : "ค้นหาตั๋วเครื่องบิน | Radar" %>
+<h1>ค้นหาตั๋วเครื่องบิน</h1>
+<%= render "form", search: @search %>
+
+<% if @submitted && @search.errors.empty? %>
+  <%= turbo_frame_tag "results", src: flights_results_path(@search.to_params), target: "_top" do %>
+    <p class="loading" role="status">กำลังค้นหา อาจใช้เวลาถึงครึ่งนาที…</p>
+  <% end %>
+<% end %>

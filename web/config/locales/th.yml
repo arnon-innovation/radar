@@ -1,0 +1,8 @@
+th:
+  date:
+    abbr_day_names: [อา., จ., อ., พ., พฤ., ศ., ส.]
+    abbr_month_names: [~, ม.ค., ก.พ., มี.ค., เม.ย., พ.ค., มิ.ย., ก.ค., ส.ค., ก.ย., ต.ค., พ.ย., ธ.ค.]
+    formats:
+      default: "%a %-d %b %Y"
+  errors:
+    format: "%{message}"

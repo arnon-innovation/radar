@@ -1,0 +1,31 @@
+<%= form_with url: flights_path, method: :get, class: "search", html: { novalidate: true } do |form| %>
+  <% { from: [ "จาก", "กรุงเทพ" ], to: [ "ไป", "โตเกียว" ] }.each do |name, (label, example)| %>
+    <div class="field wide" data-controller="airport" data-airport-url-value="<%= airports_path %>">
+      <%= form.label name, label %>
+      <%= form.text_field name, value: search.public_send(name), placeholder: "เช่น #{example} หรือรหัสสนามบิน", autocomplete: "off",
+            role: "combobox", aria: { expanded: false, autocomplete: "list", controls: "#{name}_list", invalid: search.errors[name].any?, describedby: "#{name}_error" },
+            data: { airport_target: "input", action: "input->airport#search keydown->airport#key blur->airport#close focus->airport#select" } %>
+      <ul id="<%= name %>_list" role="listbox" aria-label="<%= label %>" data-airport-target="list" hidden></ul>
+      <%= render "error", search: search, name: name %>
+    </div>
+  <% end %>
+  <% { depart_on: "วันไป", return_on: "วันกลับ (ถ้ามี)" }.each do |name, label| %>
+    <div class="field">
+      <%= form.label name, label %>
+      <%= form.date_field name, value: search.public_send(name)&.iso8601, min: Date.current.iso8601, max: (Date.current + FlightSearch::LAST_DAY).iso8601,
+            aria: { invalid: search.errors[name].any?, describedby: "#{name}_error" } %>
+      <%= render "error", search: search, name: name %>
+    </div>
+  <% end %>
+  <div class="field">
+    <%= form.label :adults, "ผู้ใหญ่" %>
+    <%= form.select :adults, options_for_select((1..9).map { |n| [ "#{n} คน", n ] }, search.adults) %>
+    <%= render "error", search: search, name: :adults %>
+  </div>
+  <div class="field">
+    <%= form.label :cabin, "ชั้นโดยสาร" %>
+    <%= form.select :cabin, options_for_select(FlightSearch::CABINS.invert.to_a, search.cabin) %>
+    <%= render "error", search: search, name: :cabin %>
+  </div>
+  <%= form.button "ค้นหา", name: nil, class: "primary" %>
+<% end %>
