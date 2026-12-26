@@ -71,9 +71,12 @@ directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
 | List | Source | License | Kept on disk |
 |---|---|---|---|
 | Airports | [OurAirports](https://ourairports.com/data/) | public domain | 30 days |
-| Airlines | [Wikidata](https://www.wikidata.org) | CC0 | 30 days |
+| Airlines, airport names | [Wikidata](https://www.wikidata.org) | CC0 | 30 days |
 | Hotels | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL: show "© OpenStreetMap contributors" | 7 days |
 
+- Set `config.language = "th"` to also find airports by their Thai names: `directory.airports("กรุงเทพ")`. Any language of
+  Wikidata works. The first call then takes up to a minute, and airports without a name there keep the English one.
+  `names_error` tells when some names could not be had.
 - The first call downloads the list, which takes a few seconds. `config.cache_dir` says where it is kept.
 - When a source is down an older copy is used. Without one, `TravelRadar::ProviderError` is raised.
 - Volunteers write this data. Hotels can be missing or lack an address, stars or a phone number, and some airlines

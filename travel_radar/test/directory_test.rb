@@ -16,8 +16,8 @@ class DirectoryTest < RadarTest
   def setup = @dir = Dir.mktmpdir
   def teardown = super.then { FileUtils.remove_entry(@dir) }
 
-  def directory(**fakes)
-    TravelRadar::Directory.new(cache_dir: @dir, timeout: 2, urls: fakes.transform_values(&:url))
+  def directory(options = {}, **fakes)
+    TravelRadar::Directory.new(cache_dir: @dir, timeout: 2, urls: fakes.transform_values(&:url), **options)
   end
 
   def airline(id, iata, name, links, **more)
@@ -46,11 +46,61 @@ class DirectoryTest < RadarTest
     assert_equal "Bangkok", JSON.parse(airport.to_json)["city"]
   end
 
+  def label(iata, text, **own) = { iata: iata, name: text, **own }.transform_values { |value| { value: value } }
+
+  def test_airports_are_also_found_by_their_names_in_another_language
+    rows = [label("BKK", "ท่าอากาศยานสุวรรณภูมิ", own: "true"), label("BKK", "กรุงเทพมหานคร"), label("BKK", "กรุงเทพฯ"),
+            label("DMK", "กรุงเทพมหานคร"), label("NRT", "โตเกียว")]
+    names = platform(body: { results: { bindings: rows } })
+    directory = directory({ language: "th" }, airports: platform(body: AIRPORTS), wikidata: names)
+
+    assert_equal %w[BKK DMK], directory.airports("กรุงเทพ").map(&:iata_code)
+    assert_equal [%w[BKK], %w[NRT], %w[BKK DMK]],
+                 (%w[สุวรรณภูมิ โตเกียว bangkok].map { |text| directory.airports(text).map(&:iata_code) })
+    assert_equal "ท่าอากาศยานสุวรรณภูมิ", directory.airport("BKK").local_name
+    assert_nil directory.airport("DMK").local_name
+    assert_equal 1, names.requests.size
+    query = names.requests.first.params["query"]
+    assert_includes query, 'LANG(?name) = "th"'
+    assert_includes query, 'VALUES ?iata { "BKK" "DMK" "NRT" }'
+  end
+
+  def test_airports_do_without_local_names_when_these_cannot_be_had
+    down = platform(status: 503)
+    [down, platform(body: { nope: 1 })].each do |names|
+      directory = directory({ language: "th" }, airports: platform(body: AIRPORTS), wikidata: names)
+      assert_equal %w[BKK DMK], directory.airports("bangkok").map(&:iata_code)
+      assert_kind_of TravelRadar::ProviderError, directory.names_error
+    end
+    assert_equal 2, down.requests.size, "tried twice"
+    assert_equal 1, Dir["#{@dir}/*"].size, "a failure is not kept"
+    assert_raises(TravelRadar::InvalidQuery) { directory({ language: 'th") }' }) }
+  end
+
+  def test_local_names_of_one_batch_survive_the_failure_of_another
+    codes = ("AAA".."AZZ").to_a.first(600)
+    list = AIRPORTS.lines.first + codes.map { |c| %(1,"large_airport","#{c}",1.0,1.0,"TH","X","yes",,"#{c}",\n) }.join
+    failing = true
+    names = platform(body: lambda { |request|
+      next "<html>" if failing && request.params["query"].include?('"AAA"')
+
+      code = request.params["query"].include?('"AAA"') ? "AAA" : "AXB"
+      { results: { bindings: [label(code, "ชื่อ", own: "true")] } }
+    })
+    named = -> { directory({ language: "th" }, airports: platform(body: list), wikidata: names).then { |d| [d.airports("ชื่อ").size, d.names_error.nil?] } }
+
+    assert_equal [1, false], named.call
+    failing = false
+    names.requests.clear
+    assert_equal [2, true], named.call
+    assert_equal 1, names.requests.size, "only the missing batch is asked again"
+  end
+
   def test_airlines_sharing_a_code_are_ranked_by_how_well_known_they_are
     rows = [airline("q1", "SL", "Southeast Airlines", 2, country: "US"), airline("q2", "SL", "Thai Lion Air", 18, country: "TH"),
             airline("q2", "SL", "Thai Lion Air", 18, country: "CN"), airline("q3", "TG", "Thai Airways", 63, icao: "THA", country: "TH"),
             airline("q4", "ABC", "Bad code", 99)]
-    directory = directory(airlines: platform(body: { results: { bindings: rows } }))
+    directory = directory(wikidata: platform(body: { results: { bindings: rows } }))
 
     assert_equal ["Thai Airways", "Thai Lion Air", "Southeast Airlines"], directory.airlines.map(&:name)
     assert_equal "Thai Lion Air", directory.airline("sl").name
@@ -112,7 +162,7 @@ class DirectoryTest < RadarTest
   end
 
   def test_failures_are_raised_and_not_kept
-    { airports: [:airports, "<html>"], airlines: [:airlines, { nope: 1 }] }.each do |source, (list, body)|
+    { airports: [:airports, "<html>"], wikidata: [:airlines, { nope: 1 }] }.each do |source, (list, body)|
       assert_raises(TravelRadar::ProviderError) { directory(source => platform(body: body)).public_send(list) }
     end
     gave_up = platform(body: osm(remark: "runtime error: Query timed out"))

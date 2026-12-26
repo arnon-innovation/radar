@@ -3,8 +3,13 @@
 require "csv"
 
 module TravelRadar
+  # local_name and local_keywords (other names, and those of the city) are in the language of the directory, if any.
   Airport = Data.define(:iata_code, :icao_code, :name, :city, :country, :latitude, :longitude, :size,
-                        :scheduled_service, :keywords) { include Serializable }
+                        :scheduled_service, :keywords, :local_name, :local_keywords) do
+    include Serializable
+
+    def initialize(local_name: nil, local_keywords: [], **rest) = super
+  end
 
   Airline = Data.define(:iata_code, :icao_code, :name, :country, :links) { include Serializable }
 
@@ -20,12 +25,13 @@ module TravelRadar
     ATTRIBUTION = {
       airports: "OurAirports (public domain)",
       airlines: "Wikidata (CC0)",
+      airport_names: "Wikidata (CC0)",
       hotels: "© OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright"
     }.freeze
 
     URLS = {
       airports: "https://davidmegginson.github.io/ourairports-data/airports.csv",
-      airlines: "https://query.wikidata.org/sparql",
+      wikidata: "https://query.wikidata.org/sparql",
       hotels: "https://overpass-api.de/api/interpreter"
     }.freeze
 
@@ -46,7 +52,13 @@ module TravelRadar
       }
     SPARQL
 
-    def initialize(cache_dir: FileCache.default_dir, timeout: 60, urls: {})
+    # Set when some names in the language could not be had. The next Directory tries those again.
+    attr_reader :names_error
+
+    # With a language such as "th", airports can also be found by their names in that language.
+    def initialize(cache_dir: FileCache.default_dir, timeout: 60, urls: {}, language: nil)
+      @language = language&.to_s
+      invalid!("language must be a code such as \"th\"") unless @language.nil? || @language.match?(/\A[a-z]{2,3}\z/)
       @cache = FileCache.new(cache_dir)
       @http = HTTP.new(timeout: timeout)
       @urls = URLS.merge(urls)
@@ -56,7 +68,9 @@ module TravelRadar
     def airports(text = nil, country: nil, scheduled_only: true)
       list = in_country(all_airports, country)
       list = list.select(&:scheduled_service) if scheduled_only
-      search(list, text) { |a| [[a.iata_code, a.icao_code, *a.keywords], [a.city, a.name]] }
+      search(list, text) do |a|
+        [[a.iata_code, a.icao_code, *a.keywords], [a.city, a.name, a.local_name, *a.local_keywords]]
+      end
     end
 
     def airport(code) = all_airports.find { |airport| airport.iata_code == code.to_s.strip.upcase }
@@ -82,8 +96,36 @@ module TravelRadar
     private
 
     def all_airports
-      @all_airports ||= @cache.fetch("airports/1", max_age: 30 * DAY) { download_airports }
-                              .map { |airport| Airport.new(**airport) }
+      @all_airports ||= begin
+        airports = @cache.fetch("airports/1", max_age: 30 * DAY) { download_airports }
+        names = @language ? local_names(airports) : {}
+        airports.map { |airport| Airport.new(**airport, **names.fetch(airport[:iata_code].to_sym, {})) }
+      end
+    end
+
+    # { BKK: { local_name: "...", local_keywords: [...] } }. Wikidata gives up after a minute, so it is asked for some
+    # airports at a time, and what it did answer is kept. The airports are still useful when some of this fails.
+    def local_names(airports)
+      codes = airports.select { |airport| airport[:scheduled_service] }.map { |airport| airport[:iata_code] }
+      rows = codes.each_slice(500).each_slice(3).flat_map do |batches|
+        batches.map { |batch| Thread.new { names_of(batch) } }.flat_map(&:value)
+      end
+      rows.group_by { |row| row[:iata].to_sym }.transform_values do |names|
+        own, others = names.partition { |row| row[:own] }.map { |list| list.map { |row| row[:name] }.uniq }
+        { local_name: own.first, local_keywords: own.drop(1) + others }
+      end
+    end
+
+    def names_of(codes)
+      attempts = 0
+      @cache.fetch("airport-names/1/#{@language}/#{codes.join}", max_age: 30 * DAY) do
+        wikidata(names_query(codes)).map { |row| row.transform_keys(&:to_sym) }
+      rescue ProviderError
+        (attempts += 1) < 2 ? retry : raise
+      end
+    rescue ProviderError => e
+      @names_error = e
+      []
     end
 
     def all_airlines
@@ -132,9 +174,27 @@ module TravelRadar
       raise ProviderError, "airport list not understood (#{e.class})"
     end
 
+    def names_query(codes)
+      <<~SPARQL
+        SELECT DISTINCT ?iata ?own ?name WHERE {
+          VALUES ?iata { #{codes.grep(/\A[A-Z0-9]{3}\z/).map { |code| "\"#{code}\"" }.join(" ")} }
+          ?airport wdt:P238 ?iata .
+          { ?airport rdfs:label ?name . BIND(true AS ?own) }
+          UNION { ?airport wdt:P931 ?place . ?place wdt:P1082 ?people ; rdfs:label|skos:altLabel ?name . }
+          FILTER(LANG(?name) = "#{@language}")
+        }
+      SPARQL
+    end
+
+    def wikidata(query)
+      answer = @http.get(@urls[:wikidata], params: { query: query, format: "json" })
+      answer.fetch("results").fetch("bindings").map { |row| row.transform_values { |cell| cell["value"] } }
+    rescue KeyError, NoMethodError => e
+      raise ProviderError, "Wikidata answer not understood (#{e.class})"
+    end
+
     def download_airlines
-      answer = @http.get(@urls[:airlines], params: { query: AIRLINES_QUERY, format: "json" })
-      rows = answer.fetch("results").fetch("bindings").map { |row| row.transform_values { |cell| cell["value"] } }
+      rows = wikidata(AIRLINES_QUERY)
       raise ProviderError, "the airline list is empty" if rows.empty?
 
       rows.uniq { |row| row.values_at("airline", "iata") }.select { |row| row["iata"].match?(/\A[A-Z0-9]{2}\z/) }
@@ -142,8 +202,6 @@ module TravelRadar
             { iata_code: row["iata"], icao_code: row["icao"], name: row["name"], country: row["country"],
               links: row["links"].to_i }
           end.sort_by { |airline| [-airline[:links], airline[:name]] }
-    rescue KeyError, NoMethodError => e
-      raise ProviderError, "airline list not understood (#{e.class})"
     end
 
     # Several places can have the name: the one with the most people wins.
