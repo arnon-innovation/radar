@@ -1,0 +1,28 @@
+<%# locals: (outcome:, unit:, nothing:, filter:, orders:, hint: nil) %>
+<% results = outcome.results %>
+<%= turbo_frame_tag "results", target: "_top" do %>
+  <% if results.failed? %>
+    <p class="notice" role="alert">ค้นหาไม่สำเร็จ: <%= problems(results) %></p>
+  <% else %>
+    <% if results.errors.any? %>
+      <p class="notice" role="alert">ผลอาจไม่ครบ อาจมีราคาถูกกว่านี้: <%= problems(results) %></p>
+    <% end %>
+    <% if results.empty? %>
+      <p class="notice" role="status"><%= nothing %></p>
+    <% else %>
+      <section data-controller="offers" data-offers-unit-value="<%= unit %>">
+        <div class="toolbar">
+          <h2 data-offers-target="count" aria-live="polite"><%= results.groups.size %> <%= unit %></h2>
+          <label><input type="checkbox" value="<%= filter.first %>" data-offers-target="filter" data-action="offers#update"> <%= filter.last %></label>
+          <label>เรียงตาม
+            <select data-offers-target="order" data-action="offers#update"><%= options_for_select(orders) %></select>
+          </label>
+        </div>
+        <% if hint %><p class="hint"><%= hint %></p><% end %>
+        <ol class="offers" data-offers-target="list"><%= yield results.groups %></ol>
+      </section>
+    <% end %>
+    <p class="hint">ราคาจาก <%= results.statuses.select { |_, status| status == :ok }.keys.map { |name| platform(name) }.join(", ") %>
+      ค้นเมื่อ <%= outcome.searched_at.strftime("%H:%M น.") %> ราคาอาจเปลี่ยนที่เว็บจอง · เดือนนี้ค้นได้อีก <%= LiveSearch.remaining %> ครั้ง</p>
+  <% end %>
+<% end %>

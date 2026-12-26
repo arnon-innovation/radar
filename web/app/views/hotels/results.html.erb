@@ -1,0 +1,5 @@
+<%= render "searches/results", outcome: @outcome, unit: "ที่พัก", nothing: "ไม่พบที่พัก ลองใส่ชื่อเมืองหรือย่าน แทนชื่อโรงแรม",
+      filter: [ "hotel", "ไม่รวมบ้านเช่า" ], orders: { "ราคาถูกสุด" => "price", "คะแนนสูงสุด" => "rating" },
+      hint: "ราคาเป็นราคาต่ำสุดที่พบ รวม #{@search.nights} คืน สำหรับ 1 ห้อง ราคาในเว็บไซต์ที่พักอาจต่างจากนี้ · แสดงเฉพาะที่พักชุดแรก ราว 20 แห่ง" do |groups| %>
+  <%= render partial: "group", collection: groups %>
+<% end %>

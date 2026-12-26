@@ -1,0 +1,5 @@
+<% found = @submitted && @search.errors.empty? %>
+<% content_for :title, "#{found ? "ที่พักใน #{@search.place}" : "ค้นหาโรงแรม"} | Radar" %>
+<h1>ค้นหาโรงแรม</h1>
+<%= render "form", search: @search %>
+<%= render "searches/frame", search: @search if found %>
