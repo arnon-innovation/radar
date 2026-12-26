@@ -40,6 +40,6 @@ module TravelRadar
     def hotels(**query) = Search.new(configuration).hotels(HotelQuery.new(**query))
 
     # Airports, airlines and hotels from open data: no key needed, no prices.
-    def directory = @directory ||= Directory.new(cache_dir: configuration.cache_dir)
+    def directory = @directory ||= Directory.new(cache_dir: configuration.cache_dir, language: configuration.language)
   end
 end

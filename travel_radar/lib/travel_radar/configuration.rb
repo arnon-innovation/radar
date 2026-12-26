@@ -11,6 +11,9 @@ module TravelRadar
     # Where the open data lists are kept.
     attr_accessor :cache_dir
 
+    # Optional, such as "th": also find airports by their names in this language.
+    attr_accessor :language
+
     def initialize(env: ENV)
       @env = env
       @cache_dir = FileCache.default_dir(env)
