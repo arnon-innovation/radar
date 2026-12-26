@@ -5,6 +5,7 @@ Rails.application.routes.draw do
   get "flights/results", to: "flights#results"
   get "hotels", to: "hotels#index"
   get "hotels/results", to: "hotels#results"
+  get "hotels/prices", to: "hotels#prices"
   root "flights#index"
   get "airports", to: "airports#index"
 end

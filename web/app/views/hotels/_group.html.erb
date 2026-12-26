@@ -20,4 +20,10 @@
     <%= hotel_link(offer) %>
     <% group.offers.drop(1).each do |other| %><span><%= other.seller %> <%= baht(other.price) %></span><% end %>
   </div>
+  <% if (prices = prices_of(offer, search)) %>
+    <%= turbo_frame_tag "prices_#{offer.hotel_id}", aria: { live: "polite" } do %>
+      <%= link_to "เทียบราคาเว็บจอง", hotels_prices_path(prices.to_params), class: "button compare", rel: "nofollow",
+            aria: { label: "เทียบราคาเว็บจองของ #{offer.name}" } %>
+    <% end %>
+  <% end %>
 <% end %>

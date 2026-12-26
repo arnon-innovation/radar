@@ -51,6 +51,15 @@ turbo-frame { display: block; margin-top: 24px; }
 .stay { flex: 1; min-width: 0; }
 .stay h3 { margin: 0 0 4px; font-size: 16px; overflow-wrap: anywhere; }
 .stay p { margin: 0; font-size: 14px; color: var(--quiet); }
+.offer:has(> turbo-frame) { flex-wrap: wrap; }
+.offer > turbo-frame { flex-basis: 100%; margin: 0; }
+.compare { display: inline-block; }
+turbo-frame[busy] .compare { pointer-events: none; opacity: .6; }
+turbo-frame[busy] .compare::after { content: " กำลังค้นหา…"; }
+.sites { margin: 0; padding: 0; list-style: none; }
+.sites li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.sites li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sites + .hint { margin: 0; }
 .price { display: grid; justify-items: end; align-content: center; gap: 4px; text-align: end; }
 .price > strong { font-size: 20px; }
 .button { padding: 6px 12px; font-size: 14px; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; white-space: nowrap; }
@@ -62,7 +71,8 @@ turbo-frame { display: block; margin-top: 24px; }
 @media (max-width: 640px) {
   .field, .field.wide, .field.all { grid-column: span 12; }
   .field:not(.wide, .all) { grid-column: span 6; }
-  .offer { flex-direction: column; }
+  .offer, .offer:has(> turbo-frame) { flex-flow: column; }
+  .offer > turbo-frame { flex-basis: auto; }
   .photo { width: 100%; height: 160px; }
   .leg { grid-template-columns: minmax(0, 1fr); }
   .price { grid-template-columns: 1fr auto; align-items: center; justify-items: start; text-align: start; }

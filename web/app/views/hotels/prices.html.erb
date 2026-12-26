@@ -1,0 +1,21 @@
+<%= turbo_frame_tag turbo_frame_request_id do %>
+  <% results = @outcome.results %>
+  <% sites = results.select(&:booking_url) %>
+  <% if results.failed? %>
+    <p class="hint" role="alert">เทียบราคาไม่สำเร็จ: <%= problems(results) %></p>
+  <% elsif sites.empty? %>
+    <p class="hint">ไม่พบเว็บจองที่มีราคาในวันที่เลือก</p>
+  <% else %>
+    <ul class="sites" aria-label="ราคาแยกตามเว็บจอง">
+      <% sites.each do |offer| %>
+        <li>
+          <span><%= offer.seller %></span>
+          <strong><%= baht(offer.price) %></strong>
+          <%= render "searches/tags", offer: offer %>
+          <%= outside_link("ไปเว็บจอง", offer.booking_url) %>
+        </li>
+      <% end %>
+    </ul>
+    <p class="hint">รวม <%= @search.nights %> คืน ค้นเมื่อ <%= @outcome.searched_at.strftime("%H:%M น.") %> · เดือนนี้ค้นได้อีก <%= LiveSearch.remaining %> ครั้ง</p>
+  <% end %>
+<% end %>

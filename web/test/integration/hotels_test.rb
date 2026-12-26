@@ -124,6 +124,64 @@ class HotelsTest < ActionDispatch::IntegrationTest
     assert_no_match "test-key", response.body
   end
 
+  def prices(**changes)
+    get hotels_prices_path(search(provider: "fake", hotel: "Chg_a-1", **changes)), headers: { "Turbo-Frame" => "prices_Chg_a-1" }
+    assert_response :success
+  end
+
+  test "a hotel without a booking site offers to compare prices, in a frame of its own, without searching yet" do
+    FakePlatform.answer = lambda do |_|
+      [ room(name: "A", hotel_id: "Chg_a-1"), room(name: "B", hotel_id: "Chg_b", booking_url: "https://airbnb.example/1"),
+        room(name: "C"), room(name: "D", hotel_id: "bad id\"") ]
+    end
+    results
+
+    assert_select ".offer turbo-frame", 1
+    link = URI(css_select("turbo-frame#prices_Chg_a-1:not([target]) a.compare").first["href"])
+    assert_equal "/hotels/prices", link.path
+    assert_equal({ "place" => "ภูเก็ต", "check_in" => "2027-02-10", "check_out" => "2027-02-12", "adults" => "2",
+                   "provider" => "fake", "hotel" => "Chg_a-1" }, Rack::Utils.parse_query(link.query))
+    assert_equal 1, FakePlatform.queries.size
+  end
+
+  test "the booking sites of one hotel are listed cheapest first, and asked for once" do
+    FakePlatform.answer = lambda do |_|
+      [ room(price: 9500, seller: "Agoda", booking_url: "https://agoda.example/1"),
+        room(price: 9000, seller: "<b>Trip</b>", booking_url: "https://trip.example/1"), room(price: 1, seller: "Google Hotels") ]
+    end
+    2.times { prices }
+
+    assert_select "turbo-frame#prices_Chg_a-1 .sites li", 2
+    assert_equal [ "<b>Trip</b>", "Agoda" ], css_select(".sites li > span:first-child").map(&:text)
+    assert_equal [ "฿9,000", "฿9,500" ], css_select(".sites strong").map(&:text)
+    assert_select ".sites a[href='https://trip.example/1'][target=_blank][rel~=noopener]"
+    assert_equal [ { fake: "Chg_a-1" } ], FakePlatform.queries.map(&:hotel_ids)
+    assert_equal 1, LiveSearch.count
+  end
+
+  test "no booking site, a failure and a spent quota are explained in the frame that asked" do
+    prices
+    assert_select "turbo-frame#prices_Chg_a-1 .hint", text: /ไม่พบเว็บจอง/
+    FakePlatform.answer = ->(_) { raise TravelRadar::RateLimitError, "test-key" }
+    prices(adults: 1)
+    assert_select "turbo-frame#prices_Chg_a-1 .hint", text: /โควตาหมด/
+    with_config(monthly_searches: 2) do
+      prices(adults: 3)
+      assert_select "turbo-frame#prices_Chg_a-1 .notice", text: /โควตาค้นหาของเดือนนี้ครบแล้ว/
+    end
+  end
+
+  test "prices are not asked for with a bad hotel or from a plain link" do
+    [ { hotel: "a b" }, { hotel: "" }, { hotel: "a" * 201 }, { provider: "nobody" }, { adults: 7 } ].each do |change|
+      prices(**change)
+      assert_select ".notice", text: /ไม่ถูกต้อง/
+    end
+    get hotels_prices_path(search(provider: "fake", hotel: "Chg_a-1"))
+    assert_redirected_to hotels_path(search)
+    assert_empty FakePlatform.queries
+    assert_equal 0, LiveSearch.count
+  end
+
   test "a plain link to the results spends nothing" do
     get hotels_results_path(search)
     assert_redirected_to hotels_path(search)
