@@ -1,6 +1,6 @@
 # ADR 0001: Search moves into the travel_radar gem
 
-Status: Proposed
+Status: Approved
 Date: 2026-12-27
 
 ## Context

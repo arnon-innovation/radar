@@ -1,6 +1,6 @@
 # ADR 0002: Lists of airports, airlines and hotels come from open data
 
-Status: Proposed
+Status: Approved
 Date: 2026-12-27
 
 ## Context

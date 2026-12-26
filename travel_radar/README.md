@@ -141,3 +141,7 @@ TravelRadar.register_provider :my_platform, MyPlatform
 ```bash
 bundle install && bundle exec rake test
 ```
+
+## License
+
+[MIT](LICENSE.txt). It covers the code. The data keeps the terms of each platform and of the open data sources above.

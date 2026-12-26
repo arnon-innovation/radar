@@ -9,6 +9,7 @@ Gem::Specification.new do |spec|
   spec.summary = "Search flights and hotels across several travel platforms with one call."
   spec.description = "Queries Duffel, Travelpayouts (Aviasales), LiteAPI and SerpApi (Google Flights and " \
                      "Google Hotels) in parallel, normalizes the offers and compares their prices."
+  spec.license = "MIT"
   spec.homepage = "https://github.com/arnon-innovation/radar"
   spec.required_ruby_version = ">= 3.2"
   spec.metadata = {
@@ -16,7 +17,7 @@ Gem::Specification.new do |spec|
     "rubygems_mfa_required" => "true"
   }
 
-  spec.files = Dir.chdir(__dir__) { Dir["lib/**/*.rb", "README.md"] }
+  spec.files = Dir.chdir(__dir__) { Dir["lib/**/*.rb", "README.md", "LICENSE.txt"] }
   spec.require_paths = ["lib"]
 
   # Default gems until Ruby 3.4, bundled gems since.
