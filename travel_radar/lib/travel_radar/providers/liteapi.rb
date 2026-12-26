@@ -8,6 +8,7 @@ module TravelRadar
       env_key "LITEAPI_API_KEY"
 
       def hotels(query)
+        skip!("cannot be asked for one hotel yet") if query.hotel_ids.any?
         skip!("needs country together with city") unless query.coordinates? || query.country
 
         answer = http.post(url("/hotels/rates"), headers: { "X-API-Key" => api_key }, body: body(query))

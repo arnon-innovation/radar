@@ -2,8 +2,8 @@
 
 module TravelRadar
   module Providers
-    # Google Flights and Google Hotels, read through SerpApi. For most hotels this gives the lowest price only: the
-    # list names the booking site for vacation rentals, not for hotels.
+    # Google Flights and Google Hotels, read through SerpApi. A search by city gives the lowest price only for most
+    # hotels: it names the booking site for vacation rentals, not for hotels. Asking for one hotel names the sites.
     # https://serpapi.com/google-flights-api and https://serpapi.com/google-hotels-api
     class SerpApi < Provider
       BASE_URL = "https://serpapi.com"
@@ -23,6 +23,8 @@ module TravelRadar
         skip!("searches one room at a time") if query.rooms.size > 1
 
         answer = search(hotel_params(query)) or return []
+        return hotel_offers(answer, query) if query.hotel_ids.any?
+
         answer.fetch("properties", []).flat_map { |property| hotel_offers(property, query) }
       end
 
@@ -70,17 +72,20 @@ module TravelRadar
         ages = room[:children_ages].map { |age| [age, 1].max }
         { engine: "google_hotels", q: [query.city, query.country].compact.join(", "),
           check_in_date: query.check_in.iso8601, check_out_date: query.check_out.iso8601, adults: room[:adults],
-          children: ages.size, children_ages: ages.any? ? ages.join(",") : nil, currency: query.currency }
+          children: ages.size, children_ages: ages.any? ? ages.join(",") : nil, currency: query.currency,
+          property_token: query.hotel_ids[name] }
       end
 
-      # One offer per booking site when they are named. Those come as a rounded price per night, so the total is an
-      # estimate, except for the site that has the lowest price: Google gives the total of that one.
+      # One offer per booking site when they are named. A search by city gives them as a rounded price per night, so the
+      # total is an estimate, except for the site that has the lowest price: Google gives the total of that one.
+      # The featured prices are advertisements. They often repeat a site of the list.
       def hotel_offers(property, query)
         lowest = property.dig("rate_per_night", "extracted_lowest")
         total = property.dig("total_rate", "extracted_lowest")
-        offers = property.fetch("prices", []).filter_map do |price|
+        sites = property.fetch("prices", []) + property.fetch("featured_prices", [])
+        offers = sites.uniq { |price| price["source"] }.filter_map do |price|
           nightly = price.dig("rate_per_night", "extracted_lowest") or next
-          exact = total if nightly == lowest
+          exact = price.dig("total_rate", "extracted_lowest") || (total if nightly == lowest)
           hotel_offer(property, query, seller: price["source"], refundable: price["free_cancellation"],
                                        price: Money.of(exact || (nightly * query.nights), query.currency),
                                        estimated: exact.nil? && query.nights > 1, booking_url: price["link"])

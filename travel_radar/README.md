@@ -8,7 +8,7 @@ answers are put in one format, and the offers come back cheapest first.
 | [Duffel](https://duffel.com) | `:duffel` | yes | no | live, bookable | `DUFFEL_ACCESS_TOKEN` |
 | [Travelpayouts / Aviasales](https://www.travelpayouts.com) | `:travelpayouts` | yes (economy) | no | seen in the last 48 hours | `TRAVELPAYOUTS_TOKEN` |
 | [LiteAPI](https://www.liteapi.travel) | `:liteapi` | no | yes | live, bookable | `LITEAPI_API_KEY` |
-| [SerpApi](https://serpapi.com) (Google Flights, Google Hotels) | `:serpapi` | yes | yes, lowest price per hotel | as shown by Google | `SERPAPI_API_KEY` |
+| [SerpApi](https://serpapi.com) (Google Flights, Google Hotels) | `:serpapi` | yes | yes, booking sites for one hotel at a time | as shown by Google | `SERPAPI_API_KEY` |
 
 Every platform needs a key of your own. A platform without a key is left out.
 
@@ -43,6 +43,12 @@ hotels = TravelRadar.hotels(city: "Bangkok", country: "TH", check_in: "2027-02-0
 hotels.groups.each do |group| # the same hotel on several platforms
   puts "#{group.best.name}: #{group.offers.map { |o| "#{o.seller} #{o.price}" }.join(", ")}"
 end
+
+# The booking sites of one hotel. This is another search, so it uses quota again.
+offer = hotels.first
+TravelRadar.hotels(city: "Bangkok", country: "TH", check_in: "2027-02-01", check_out: "2027-02-03", currency: "THB",
+                   hotel_ids: { offer.provider => offer.hotel_id })
+           .each { |site| puts "#{site.seller} #{site.price} #{site.booking_url}" }
 
 flights.to_json # for an API or a frontend
 ```
@@ -93,8 +99,9 @@ directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
   flight is not chosen yet.
 - Duffel quotes in the currency of your account. An offer in another currency has no `comparable_price` and is listed
   last, unless you set `config.exchange = ->(amount, from, to) { ... }`.
-- Google Hotels mixes in vacation rentals: check `offer.property_type`. It names the booking site for those only. For
-  hotels the seller is "Google Hotels" and there is no `booking_url`, only the hotel's own `website`.
+- Google Hotels mixes in vacation rentals: check `offer.property_type`. In a search by city it names the
+  booking site for those only. For hotels the seller is "Google Hotels" and there is no `booking_url`, only the hotel's
+  own `website`. Ask for one hotel with `hotel_ids` to get its booking sites. Only Google Hotels can do that so far.
 - `pay_at_property` lists hotel fees that are not in the price.
 - `suggested_price` is the public selling price given by LiteAPI. LiteAPI asks you to show that one in public listings.
 

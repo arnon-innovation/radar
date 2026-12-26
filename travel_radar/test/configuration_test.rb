@@ -47,7 +47,7 @@ class ConfigurationTest < RadarTest
 
   def test_bad_hotel_searches
     [{ city: " " }, { check_out: DEPART }, { country: "Thailand" }, { rooms: [] }, { adults: 0 }, { radius: 0 },
-     { nationality: "THA" }].each do |change|
+     { nationality: "THA" }, { hotel_ids: { serpapi: "" } }, { hotel_ids: { serpapi: nil } }].each do |change|
       assert_raises(TravelRadar::InvalidQuery, change.inspect) { hotel_query(**change) }
     end
   end
