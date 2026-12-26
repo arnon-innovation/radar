@@ -1,0 +1,23 @@
+<% offer = group.best %>
+<%= tag.li class: "offer", data: { offers_target: "item", price: offer.comparable_price&.amount&.to_f, rating: offer.rating, tags: ("hotel" unless rental?(offer)) } do %>
+  <% if offer.image_url.to_s.start_with?("https://") %>
+    <%= image_tag offer.image_url, alt: "", class: "photo", loading: "lazy", referrerpolicy: "no-referrer" %>
+  <% end %>
+  <div class="stay">
+    <h3><%= offer.name %></h3>
+    <p><%= [ (rental?(offer) ? "บ้านเช่า" : "โรงแรม" if offer.property_type), ("#{offer.stars} ดาว" if offer.stars) ].compact.join(" · ") %></p>
+    <% if offer.rating %>
+      <p>คะแนน <%= number_with_precision(offer.rating, precision: 1) %><%= "/#{offer.rating_scale}" if offer.rating_scale %><%= " (#{number_with_delimiter(offer.review_count)} รีวิว)" if offer.review_count %></p>
+    <% end %>
+    <% if offer.room_name %><p><%= offer.room_name %></p><% end %>
+    <% if offer.refundable %><p>ยกเลิกฟรี</p><% end %>
+  </div>
+  <div class="price">
+    <strong><%= baht(offer.price) %></strong>
+    <% if offer.nights > 1 %><span>คืนละ <%= baht(offer.price_per_night.with(amount: offer.price_per_night.amount.round)) %></span><% end %>
+    <% if offer.pay_at_property&.amount&.positive? %><span>จ่ายเพิ่มที่พัก <%= baht(offer.pay_at_property) %></span><% end %>
+    <%= render "searches/tags", offer: offer %>
+    <%= hotel_link(offer) %>
+    <% group.offers.drop(1).each do |other| %><span><%= other.seller %> <%= baht(other.price) %></span><% end %>
+  </div>
+<% end %>

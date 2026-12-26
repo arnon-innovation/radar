@@ -1,0 +1,3 @@
+<%= turbo_frame_tag "results", src: url_for(action: :results, params: search.to_params), target: "_top" do %>
+  <p class="loading" role="status">กำลังค้นหา อาจใช้เวลาถึงครึ่งนาที…</p>
+<% end %>

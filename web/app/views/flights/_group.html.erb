@@ -1,5 +1,5 @@
 <% offer = group.best %>
-<%= tag.li class: "offer", data: { offers_target: "item", price: offer.comparable_price&.amount&.to_f, minutes: offer.duration_minutes || offer.legs.first.duration_minutes, stops: offer.stops } do %>
+<%= tag.li class: "offer", data: { offers_target: "item", price: offer.comparable_price&.amount&.to_f, minutes: offer.duration_minutes || offer.legs.first.duration_minutes, tags: ("direct" if offer.stops.zero?) } do %>
   <div class="legs">
     <% offer.legs.each do |leg| %>
       <div class="leg">
@@ -19,10 +19,8 @@
   </div>
   <div class="price">
     <strong><%= baht(offer.price) %></strong>
-    <% if offer.mode == :test %><span class="tag">ข้อมูลทดสอบ</span><% end %>
-    <% if offer.mode == :cached %><span class="tag">ราคาที่เคยพบ</span><% end %>
-    <% if offer.estimated %><span class="tag">โดยประมาณ</span><% end %>
-    <%= booking_link(offer) %>
+    <%= render "searches/tags", offer: offer %>
+    <%= outside_link("ดูที่ #{platform(offer.provider)}", offer.booking_url) %>
     <% group.offers.drop(1).each do |other| %><span><%= platform(other.provider) %> <%= baht(other.price) %></span><% end %>
   </div>
 <% end %>

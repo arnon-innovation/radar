@@ -1,32 +1,5 @@
-<% results = @outcome.results %>
-<%= turbo_frame_tag "results", target: "_top" do %>
-  <% if results.failed? %>
-    <p class="notice" role="alert">ค้นหาไม่สำเร็จ: <%= results.errors.map { |name, error| "#{platform(name)} #{problem_with(error)}" }.join(", ") %></p>
-  <% else %>
-    <% if results.errors.any? %>
-      <p class="notice" role="alert">ผลอาจไม่ครบ อาจมีราคาถูกกว่านี้: <%= results.errors.map { |name, error| "#{platform(name)} #{problem_with(error)}" }.join(", ") %></p>
-    <% end %>
-    <% if results.empty? %>
-      <p class="notice" role="status">ไม่พบเที่ยวบินในวันที่เลือก</p>
-    <% else %>
-      <section data-controller="offers">
-        <div class="toolbar">
-          <h2 data-offers-target="count" aria-live="polite"><%= results.groups.size %> เที่ยวบิน</h2>
-          <label><input type="checkbox" data-offers-target="direct" data-action="offers#update"> บินตรงเท่านั้น</label>
-          <label>เรียงตาม
-            <select data-offers-target="order" data-action="offers#update">
-              <option value="price">ราคาถูกสุด</option>
-              <option value="minutes">ใช้เวลาน้อยสุด</option>
-            </select>
-          </label>
-        </div>
-        <% if results.offers.any?(&:missing_return) %>
-          <p class="hint">ราคารวมไป-กลับแล้ว แสดงเฉพาะเที่ยวไป เลือกเที่ยวกลับต่อที่ Google Flights</p>
-        <% end %>
-        <ol class="offers" data-offers-target="list"><%= render partial: "group", collection: results.groups %></ol>
-      </section>
-    <% end %>
-    <p class="hint">ราคาจาก <%= results.statuses.select { |_, status| status == :ok }.keys.map { |name| platform(name) }.join(", ") %>
-      ค้นเมื่อ <%= @outcome.searched_at.strftime("%H:%M น.") %> ราคาอาจเปลี่ยนที่เว็บจอง · เดือนนี้ค้นได้อีก <%= LiveSearch.remaining %> ครั้ง</p>
-  <% end %>
+<%= render "searches/results", outcome: @outcome, unit: "เที่ยวบิน", nothing: "ไม่พบเที่ยวบินในวันที่เลือก",
+      filter: [ "direct", "บินตรงเท่านั้น" ], orders: { "ราคาถูกสุด" => "price", "ใช้เวลาน้อยสุด" => "minutes" },
+      hint: ("ราคารวมไป-กลับแล้ว แสดงเฉพาะเที่ยวไป เลือกเที่ยวกลับต่อที่ Google Flights" if @outcome.results.any?(&:missing_return)) do |groups| %>
+  <%= render partial: "group", collection: groups %>
 <% end %>

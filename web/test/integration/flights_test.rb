@@ -12,14 +12,6 @@ class FlightsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  def with_config(**values)
-    old = values.to_h { |name, _| [ name, Rails.configuration.x.public_send(name) ] }
-    values.each { |name, value| Rails.configuration.x.public_send(:"#{name}=", value) }
-    yield
-  ensure
-    old.each { |name, value| Rails.configuration.x.public_send(:"#{name}=", value) }
-  end
-
   test "the empty form searches nothing" do
     get root_path
 
@@ -72,7 +64,7 @@ class FlightsTest < ActionDispatch::IntegrationTest
     assert_select ".offer:first-child .times", text: /10:05 BKK – 18:00 NRT.*พ\. 10 ก\.พ\. 2027 · 5 ชม\. 55 นาที · บินตรง/m
     assert_select ".offer:last-child .times", text: /\+1 วัน.*ต่อ 1 ครั้ง ที่ PUS/m
     assert_select ".offer:last-child .airline", text: /บินโดย Air Japan/
-    assert_equal %w[1 0], css_select(".offer").map { |item| item["data-stops"] }.reverse
+    assert_equal [ "direct", nil ], css_select(".offer").map { |item| item["data-tags"] }
     assert_select ".offer:first-child a[href='https://example.com/book'][rel~=noopener]"
     query = FakePlatform.queries.first
     assert_equal [ "BKK", "NRT", Date.new(2027, 2, 10), nil, 1, :economy, "THB" ],
@@ -170,7 +162,7 @@ class FlightsTest < ActionDispatch::IntegrationTest
   test "every page asks for the password" do
     login = ->(password) { { "Authorization" => ActionController::HttpAuthentication::Basic.encode_credentials("anyone", password) } }
     with_config(password: "ความลับ-1") do
-      [ root_path, flights_path(search), airports_path(q: "bkk") ].each do |path|
+      [ root_path, flights_path(search), hotels_path, airports_path(q: "bkk") ].each do |path|
         get path
         assert_response :unauthorized
         get path, headers: login.call("wrong")

@@ -1,0 +1,22 @@
+<%= form_with url: hotels_path, method: :get, class: "search", html: { novalidate: true } do |form| %>
+  <div class="field all">
+    <%= form.label :place, "เมืองหรือย่าน" %>
+    <%= form.text_field :place, value: search.place, maxlength: 80, placeholder: "เช่น ภูเก็ต หรือ Shinjuku, Tokyo",
+          aria: { invalid: search.errors[:place].any?, describedby: "place_error" } %>
+    <%= render "searches/error", search: search, name: :place %>
+  </div>
+  <% { check_in: "เช็กอิน", check_out: "เช็กเอาต์" }.each do |name, label| %>
+    <div class="field third">
+      <%= form.label name, label %>
+      <%= form.date_field name, value: search.public_send(name)&.iso8601, min: Date.current.iso8601, max: (Date.current + PlatformSearch::LAST_DAY).iso8601,
+            aria: { invalid: search.errors[name].any?, describedby: "#{name}_error" } %>
+      <%= render "searches/error", search: search, name: name %>
+    </div>
+  <% end %>
+  <div class="field third">
+    <%= form.label :adults, "ผู้ใหญ่ (1 ห้อง)" %>
+    <%= form.select :adults, options_for_select((1..6).map { |n| [ "#{n} คน", n ] }, search.adults) %>
+    <%= render "searches/error", search: search, name: :adults %>
+  </div>
+  <%= form.button "ค้นหา", name: nil, class: "primary" %>
+<% end %>

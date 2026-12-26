@@ -1,0 +1,132 @@
+require "test_helper"
+
+class HotelsTest < ActionDispatch::IntegrationTest
+  setup do
+    travel_to Time.zone.local(2027, 1, 5, 12)
+    FakePlatform.answer = ->(_query) { [ room ] }
+  end
+
+  def search(**changes) = { place: "ภูเก็ต", check_in: "2027-02-10", check_out: "2027-02-12", adults: 2, **changes }
+
+  def results(**changes)
+    get hotels_results_path(search(**changes)), headers: { "Turbo-Frame" => "results" }
+    assert_response :success
+  end
+
+  test "the empty form searches nothing" do
+    get hotels_path
+
+    assert_select "nav a[aria-current=page]", text: "โรงแรม"
+    assert_select "form.search[action='/hotels']"
+    assert_select "turbo-frame", 0
+    assert_select ".error", text: /./, count: 0
+  end
+
+  test "a search is handed to the results frame, without searching yet" do
+    get hotels_path(search(place: "  ภูเก็ต  "))
+
+    assert_select "title", "ที่พักใน ภูเก็ต | Radar"
+    frame = URI(css_select("turbo-frame#results").first["src"])
+    assert_equal "/hotels/results", frame.path
+    assert_equal({ "place" => "ภูเก็ต", "check_in" => "2027-02-10", "check_out" => "2027-02-12", "adults" => "2" },
+                 Rack::Utils.parse_query(frame.query))
+    assert_empty FakePlatform.queries
+  end
+
+  test "impossible searches are explained and never sent" do
+    { { place: " " } => "ใส่เมืองหรือย่าน", { place: "ก" * 81 } => "ชื่อยาวเกินไป", { check_in: "" } => "ใส่วันเช็กอิน",
+      { check_out: "x" } => "ใส่วันเช็กเอาต์", { check_in: "2027-01-04" } => "วันเช็กอินผ่านมาแล้ว",
+      { check_out: "2027-02-10" } => "วันเช็กเอาต์ต้องหลังวันเช็กอิน", { check_out: "2027-03-13" } => "พักได้ไม่เกิน 30 คืน",
+      { check_in: "2028-01-01", check_out: "2028-01-02" } => "ค้นล่วงหน้าได้ไม่เกิน 11 เดือน",
+      { adults: 7 } => "ผู้เข้าพักต้องเป็น 1 ถึง 6 คน" }.each do |change, message|
+      get hotels_path(search(**change))
+      assert_select ".error", text: message
+      assert_select "turbo-frame", 0
+      results(**change)
+      assert_select ".notice", text: /ไม่ถูกต้อง/
+    end
+    assert_empty FakePlatform.queries
+    assert_equal 0, LiveSearch.count
+  end
+
+  test "places to stay are listed cheapest first with their details" do
+    FakePlatform.answer = lambda do |_|
+      [ room(price: 31_651, name: "St. Regis", stars: 5, rating: 4.63, rating_scale: 5, review_count: 3822,
+             website: "http://regis.example", image_url: "https://img.example/a.jpg"),
+        room(price: 2473, name: "Siam Suite", property_type: "vacation rental", seller: "Airbnb", booking_url: "https://airbnb.example/1") ]
+    end
+    results
+
+    assert_equal [ "Siam Suite", "St. Regis" ], css_select(".stay h3").map(&:text)
+    assert_equal [ "฿2,473", "฿31,651" ], css_select(".price > strong").map(&:text)
+    assert_equal [ nil, "hotel" ], css_select(".offer").map { |item| item["data-tags"] }
+    assert_select ".offer:first-child .stay p", text: "บ้านเช่า"
+    assert_select ".offer:first-child a[href='https://airbnb.example/1']", text: "ดูที่ Airbnb"
+    assert_select ".offer:last-child" do
+      assert_select "p", text: "โรงแรม · 5 ดาว"
+      assert_select "p", text: "คะแนน 4.6/5 (3,822 รีวิว)"
+      assert_select ".price span", text: "คืนละ ฿15,826"
+      assert_select "a[href='http://regis.example'][rel~=noopener]", text: "เว็บไซต์ที่พัก"
+      assert_select "img[src='https://img.example/a.jpg'][referrerpolicy=no-referrer]"
+    end
+    assert_select ".hint", text: /รวม 2 คืน สำหรับ 1 ห้อง/
+    query = FakePlatform.queries.first
+    assert_equal [ "ภูเก็ต", Date.new(2027, 2, 10), Date.new(2027, 2, 12), "THB" ], [ query.city, query.check_in, query.check_out, query.currency ]
+    assert_equal [ { adults: 2, children_ages: [] } ], query.rooms
+  end
+
+  test "an offer with hardly any details, bad links and markup in its name is shown safely" do
+    FakePlatform.answer = lambda do |_|
+      [ room(name: "<script>alert(1)</script>", property_type: nil, nights: 1, website: "javascript:alert(1)", image_url: "http://img.example/a.jpg") ]
+    end
+    results(check_out: "2027-02-11")
+
+    assert_select ".offer script, .offer a, .offer img", 0
+    assert_select ".stay h3", text: "<script>alert(1)</script>"
+    assert_select ".offer[data-tags=hotel]", 1
+    assert_select ".price span", 0
+  end
+
+  test "a rental without a booking link names the site that lets it" do
+    FakePlatform.answer = ->(_) { [ room(property_type: "vacation rental", website: "https://www.agoda.com/x?y=1") ] }
+    results
+
+    assert_select ".offer a[href='https://www.agoda.com/x?y=1']", text: "ดูที่ agoda.com"
+  end
+
+  test "the same hotel from two sellers is one offer with both prices" do
+    FakePlatform.answer = ->(_) { [ room(seller: "Agoda"), room(price: 9500, seller: "Booking.com") ] }
+    results
+
+    assert_select ".offer", 1
+    assert_select ".price span", text: "Booking.com ฿9,500"
+  end
+
+  test "the same search is answered from the cache, and flights share the quota" do
+    results
+    results(place: " ภูเก็ต ")
+    assert_equal 1, FakePlatform.queries.size
+
+    with_config(monthly_searches: 1) do
+      get flights_results_path(from: "BKK", to: "NRT", depart_on: "2027-02-10"), headers: { "Turbo-Frame" => "results" }
+      assert_select ".notice", text: /โควตาค้นหาของเดือนนี้ครบแล้ว/
+    end
+    assert_equal 1, FakePlatform.queries.size
+  end
+
+  test "nothing found and a failure are told apart" do
+    FakePlatform.answer = ->(_) { [] }
+    results
+    assert_select ".notice", text: /ไม่พบที่พัก/
+    FakePlatform.answer = ->(_) { raise TravelRadar::RateLimitError, "test-key" }
+    results(adults: 1)
+    assert_select ".notice", text: /โควตาหมด/
+    assert_no_match "test-key", response.body
+  end
+
+  test "a plain link to the results spends nothing" do
+    get hotels_results_path(search)
+    assert_redirected_to hotels_path(search)
+    assert_empty FakePlatform.queries
+  end
+end

@@ -12,7 +12,13 @@
     <%= javascript_importmap_tags %>
   </head>
   <body>
-    <header><%= link_to "Radar", root_path %></header>
+    <header>
+      <%= link_to "Radar", root_path, class: "brand" %>
+      <nav aria-label="ประเภทการค้นหา">
+        <%= link_to "ตั๋วเครื่องบิน", flights_path, aria: { current: ("page" if controller_name == "flights") } %>
+        <%= link_to "โรงแรม", hotels_path, aria: { current: ("page" if controller_name == "hotels") } %>
+      </nav>
+    </header>
     <main>
       <% if alert %><p class="notice" role="alert"><%= alert %></p><% end %>
       <%= yield %>

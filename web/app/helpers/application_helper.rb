@@ -1,12 +1,15 @@
 module ApplicationHelper
-  PLATFORMS = { serpapi: "Google Flights", travelpayouts: "Aviasales", duffel: "Duffel" }.freeze
+  PLATFORMS = {
+    "flights" => { serpapi: "Google Flights", travelpayouts: "Aviasales", duffel: "Duffel" },
+    "hotels" => { serpapi: "Google Hotels", liteapi: "LiteAPI" }
+  }.freeze
 
-  def platform(name) = PLATFORMS.fetch(name, name.to_s)
+  def platform(name) = PLATFORMS.dig(controller_name, name) || name.to_s
 
   def baht(money)
     return money.to_s unless money.currency == "THB"
 
-    "฿#{number_with_delimiter(money.amount.frac.zero? ? money.amount.to_i : format("%.2f", money.amount))}"
+    "฿#{number_with_delimiter((money.amount % 1).zero? ? money.amount.to_i : format("%.2f", money.amount))}"
   end
 
   def duration(minutes) = minutes && "#{minutes / 60} ชม. #{minutes % 60} นาที"
@@ -35,10 +38,21 @@ module ApplicationHelper
     end
   end
 
-  # The address comes from another platform.
-  def booking_link(offer)
-    return unless offer.booking_url.to_s.match?(%r{\Ahttps://}i)
+  # nil unless it is a web address: these come from other platforms.
+  def outside_link(text, url)
+    return unless url.to_s.match?(%r{\Ahttps?://}i)
 
-    link_to("ดูที่ #{platform(offer.provider)}", offer.booking_url, class: "button", target: "_blank", rel: "noopener noreferrer")
+    link_to(text, url, class: "button", target: "_blank", rel: "noopener noreferrer")
   end
+
+  def rental?(offer) = offer.property_type == "vacation rental"
+
+  # Where to book, or else the hotel's own site. A rental has none: its site is the one that lets it, such as agoda.com.
+  def hotel_link(offer)
+    site = offer.website.to_s[%r{\Ahttps?://(?:www\.)?([^/:?#]+)}i, 1]
+    outside_link("ดูที่ #{offer.seller}", offer.booking_url) ||
+      outside_link(rental?(offer) ? "ดูที่ #{site}" : "เว็บไซต์ที่พัก", offer.website)
+  end
+
+  def problems(results) = results.errors.map { |name, error| "#{platform(name)} #{problem_with(error)}" }.join(", ")
 end

@@ -15,6 +15,7 @@ class FakePlatform < TravelRadar::Provider
     self.class.queries << query
     self.class.answer.call(query)
   end
+  alias_method :hotels, :flights
 end
 TravelRadar.register_provider(:fake, FakePlatform)
 
@@ -55,6 +56,14 @@ module ActiveSupport
       FakePlatform.answer = ->(_query) { [ offer ] }
     end
 
+    def with_config(**values)
+      old = values.to_h { |name, _| [ name, Rails.configuration.x.public_send(name) ] }
+      values.each { |name, value| Rails.configuration.x.public_send(:"#{name}=", value) }
+      yield
+    ensure
+      old.each { |name, value| Rails.configuration.x.public_send(:"#{name}=", value) }
+    end
+
     def segment(from: "BKK", to: "NRT", number: "VZ832", departs: "2027-02-10T10:05", arrives: "2027-02-10T18:00", **more)
       TravelRadar::Segment.new(origin: from, destination: to, flight_number: number, airline_name: "Thai Vietjet Air",
                                departs_at: departs, arrives_at: arrives, **more)
@@ -69,6 +78,11 @@ module ActiveSupport
     def offer(price: 7933, legs: [ leg(segment) ], provider: :fake, booking_url: "https://example.com/book", **more)
       TravelRadar::FlightOffer.new(provider: provider, price: TravelRadar::Money.of(price, "THB"), legs: legs,
                                    booking_url: booking_url, **more)
+    end
+
+    def room(price: 9000, name: "Thee Bangkok", provider: :fake, seller: "Google Hotels", nights: 2, **more)
+      TravelRadar::HotelOffer.new(provider: provider, name: name, seller: seller, nights: nights,
+                                  price: TravelRadar::Money.of(price, "THB"), property_type: "hotel", **more)
     end
   end
 end
