@@ -17,11 +17,11 @@ RUN useradd --uid 1000 --create-home rails
 COPY --from=build /usr/local/bundle /usr/local/bundle
 COPY --from=build /app /app
 RUN mkdir -p log storage tmp && chown -R rails:rails log storage tmp
-USER 1000:1000
 
 # A search holds a thread for up to 25 seconds, so allow more of them than the 3 of Puma.
 ENV PORT=3000 RAILS_MAX_THREADS=10
 EXPOSE 3000
-# The count of searches and the airport list. Mount a disk here.
-VOLUME /app/web/storage
+# Mount a disk at /app/web/storage for the count of searches and the airport list. There is no VOLUME line, because
+# Railway does not build an image that has one. The entrypoint starts as root and switches to user 1000.
+ENTRYPOINT ["/app/web/bin/docker-entrypoint"]
 CMD ["sh", "-c", "bin/rails db:prepare && exec bundle exec puma"]
