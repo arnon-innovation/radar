@@ -43,8 +43,9 @@ docker build -f web/Dockerfile -t radar-web . && web/test/docker_smoke.sh radar-
 
 The second command starts the image without any key and checks it. What the host has to offer:
 
-- **A disk that stays**, mounted at `/app/web/storage` and writable for user 1000. It holds the count of searches and the
-  airport list. Hosts that start every release with an empty disk do not fit: the count would begin at zero again.
+- **A disk that stays**, mounted at `/app/web/storage`. The container starts as root, gives the disk to user 1000 and runs
+  the app as that user. The disk holds the count of searches and the airport list. Hosts that start every release with an
+  empty disk do not fit: the count would begin at zero again.
 - **HTTPS in front of the app.** The app speaks HTTP on `PORT` (3000 when not set) and trusts the host for the rest. The
   password travels with every request, so never open the port itself to the internet.
 - **One instance.** The count lives in SQLite, so a second instance would count on its own.
@@ -53,5 +54,15 @@ The second command starts the image without any key and checks it. What the host
 Set `RADAR_PASSWORD`, `SECRET_KEY_BASE` (`openssl rand -hex 64`) and a platform key as secrets of the host, never in the
 image. Use `/up` as the health check: it needs no password.
 
-After the first start, run `bin/rails directory:download` in the container. Otherwise the first visitor waits up to a
-minute for the airport list.
+After the first start, run `bin/docker-entrypoint bin/rails directory:download` in the container. Otherwise the first
+visitor waits up to a minute for the airport list. Start every command this way: a shell in the container is root, and the
+app cannot write to files that root makes.
+
+### Railway
+
+[ADR 0004](../docs/adr/0004-hosting.md) chose its free plan. The settings of the service:
+
+- Source: this repository, branch `master`, with **Wait for CI** on. Leave the root directory empty.
+- Variables: `RAILWAY_DOCKERFILE_PATH=web/Dockerfile`, and the secrets above. Railway sets `PORT` itself.
+- A volume at `/app/web/storage`. Do not set `RAILWAY_RUN_UID`.
+- Health check path: `/up`.

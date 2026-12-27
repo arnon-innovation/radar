@@ -1,6 +1,6 @@
 # ADR 0004: The web app runs on the free plan of Railway
 
-Status: Proposed
+Status: Approved
 Date: 2026-12-27
 
 ## Context
@@ -31,7 +31,7 @@ Heroku and DigitalOcean App Platform have no disk that stays, so they do not fit
 
 - The app runs on the Free plan of Railway as one service, with a volume at `/app/web/storage`. No card is entered, so there
   can be no bill.
-- Railway builds `web/Dockerfile` from `master`.
+- Railway builds `web/Dockerfile` from `master`, after CI passes.
 - `RADAR_PASSWORD`, `SECRET_KEY_BASE` and a new SerpApi key are entered in Railway by the owner, never in the repository.
 - The team uses the address that Railway gives, which comes with HTTPS.
 - When sleeping or the limits get in the way, move to Railway Hobby or Render Starter.
@@ -45,8 +45,10 @@ Heroku and DigitalOcean App Platform have no disk that stays, so they do not fit
   month without sleep, so this is unlikely.
 - A new account starts with a trial of 30 days. After it, somebody has to switch to the Free plan and deploy again. An
   account that Railway has not verified through GitHub has limited access to the internet, which could block searches.
-- The image must change first. It runs as user 1000, but Railway gives the disk to root, and then the app does not start.
-  The image should give the disk to that user before it starts the app.
+- Railway gives the disk to root. The container therefore starts as root, hands the disk to user 1000, and only then starts
+  the app as that user.
+- Railway does not build an image with a `VOLUME` line, so the image has none. A disk has to be attached by hand. Without
+  one the app runs, but the count starts again with every release.
 - Anyone who can merge to `master` can deploy. Protect `master` first.
 - Moving to another host stays easy: the image does not depend on Railway, and the disk holds only the count and a list that
   can be downloaded again.
@@ -55,7 +57,8 @@ Heroku and DigitalOcean App Platform have no disk that stays, so they do not fit
 ## Sources
 
 Railway: [free plan](https://docs.railway.com/pricing/free-plan),
-[prices and limits](https://docs.railway.com/reference/pricing/plans), [volumes](https://docs.railway.com/volumes) ·
+[prices and limits](https://docs.railway.com/reference/pricing/plans), [volumes](https://docs.railway.com/volumes),
+[no `VOLUME` line](https://station.railway.com/questions/build-from-dockerfile-error-the-volume-8a90b885) ·
 Fly.io: [free plan](https://fly.io/docs/about/free-plan/), [prices](https://fly.io/docs/about/pricing/) ·
 Render: [free plan](https://render.com/docs/free), [prices](https://render.com/pricing) ·
 [Google Cloud free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) ·

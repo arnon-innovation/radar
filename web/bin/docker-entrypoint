@@ -1,0 +1,10 @@
+#!/bin/sh
+# Some hosts, such as Railway, give the disk to root. Hand it to the user of the app and continue as that user, so the
+# app itself never runs as root.
+set -e
+if [ "$(id -u)" = 0 ]; then
+  chown -Rh rails:rails storage
+  export HOME=/home/rails
+  exec setpriv --reuid=rails --regid=rails --init-groups "$@"
+fi
+exec "$@"
