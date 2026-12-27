@@ -6,17 +6,23 @@
     <%= render "searches/error", search: search, name: :place %>
   </div>
   <% { check_in: "เช็กอิน", check_out: "เช็กเอาต์" }.each do |name, label| %>
-    <div class="field third">
+    <div class="field">
       <%= form.label name, label %>
       <%= form.date_field name, value: search.public_send(name)&.iso8601, min: Date.current.iso8601, max: (Date.current + PlatformSearch::LAST_DAY).iso8601,
             aria: { invalid: search.errors[name].any?, describedby: "#{name}_error" } %>
       <%= render "searches/error", search: search, name: name %>
     </div>
   <% end %>
-  <div class="field third">
+  <div class="field">
     <%= form.label :adults, "ผู้ใหญ่ (1 ห้อง)" %>
     <%= form.select :adults, options_for_select((1..6).map { |n| [ "#{n} คน", n ] }, search.adults) %>
     <%= render "searches/error", search: search, name: :adults %>
+  </div>
+  <div class="field">
+    <%= form.label :children, "อายุเด็ก (ถ้ามี)" %>
+    <%= form.text_field :children, value: search.children, maxlength: 40, placeholder: "เช่น 5, 8", autocomplete: "off",
+          aria: { invalid: search.errors[:children].any?, describedby: "children_error" } %>
+    <%= render "searches/error", search: search, name: :children %>
   </div>
   <%= form.button "ค้นหา", name: nil, class: "primary" %>
 <% end %>

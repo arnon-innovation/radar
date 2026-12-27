@@ -1,5 +1,6 @@
 <%= render "searches/results", outcome: @outcome, unit: "ที่พัก", nothing: "ไม่พบที่พัก ลองใส่ชื่อเมืองหรือย่าน แทนชื่อโรงแรม",
       filter: [ "hotel", "ไม่รวมบ้านเช่า" ], orders: { "ราคาถูกสุด" => "price", "คะแนนสูงสุด" => "rating" },
-      hint: "ราคาเป็นราคาต่ำสุดที่พบ รวม #{@search.nights} คืน สำหรับ 1 ห้อง ราคาในเว็บไซต์ที่พักอาจต่างจากนี้ · แสดงเฉพาะที่พักชุดแรก ราว 20 แห่ง · เทียบราคาใช้โควตา 1 ครั้งต่อที่พัก" do |groups| %>
+      hint: safe_join([ "ราคาเป็นราคาต่ำสุดที่พบ รวม #{@search.nights} คืน สำหรับ 1 ห้อง ราคาในเว็บไซต์ที่พักอาจต่างจากนี้ · Google Hotels แสดงเฉพาะที่พักชุดแรก ราว 20 แห่ง · เทียบราคาใช้โควตา 1 ครั้งต่อที่พัก",
+                        liteapi_note(@outcome.results) ].compact, " · ") do |groups| %>
   <%= render partial: "group", collection: groups, locals: { search: @search } %>
 <% end %>

@@ -4,6 +4,11 @@ module ApplicationHelper
     "hotels" => { serpapi: "Google Hotels", liteapi: "LiteAPI" }
   }.freeze
 
+  # Sells to partners only: it has no page to send people to and cannot be asked about one hotel.
+  PARTNERS_ONLY = %i[liteapi].freeze
+
+  def partners_only?(offer) = PARTNERS_ONLY.include?(offer.provider)
+
   def platform(name) = PLATFORMS.dig(controller_name, name) || name.to_s
 
   def baht(money)
@@ -55,12 +60,29 @@ module ApplicationHelper
   end
 
   # The search for the booking sites of a hotel, or nil when they are known already.
-  def prices_of(offer, search)
-    return if offer.booking_url || offer.hotel_id.nil?
+  def prices_of(group, search)
+    offer = group.offers.reject { |found| partners_only?(found) }.first
+    return if offer.nil? || offer.booking_url || offer.hotel_id.nil?
 
     prices = HotelPrices.new(search.to_params.merge(provider: offer.provider.to_s, hotel: offer.hotel_id))
     prices if prices.valid?
   end
+
+  # LiteAPI is asked by coordinates. nil when it has no key or failed, which is shown elsewhere.
+  def liteapi_note(results)
+    case results.statuses[:liteapi]
+    when :skipped then "ไม่ได้ค้น LiteAPI เพราะหาตำแหน่งของเมืองนี้ไม่ได้"
+    when :ok
+      safe_join([ "ตำแหน่งที่ใช้ค้น LiteAPI จาก ",
+                  link_to("© OpenStreetMap contributors", "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener noreferrer") ])
+    end
+  end
+
+  # Platforms rate from 0 to 5 or from 0 to 10. This puts them in one order.
+  def rating_share(offer) = offer.rating && (offer.rating.to_f / (offer.rating_scale || 5)).round(3)
+
+  # Tokens are long and hold characters that an id may not have.
+  def returns_frame(offer) = "returns_#{Digest::SHA256.hexdigest(offer.id)[0, 12]}"
 
   def problems(results) = results.errors.map { |name, error| "#{platform(name)} #{problem_with(error)}" }.join(", ")
 end

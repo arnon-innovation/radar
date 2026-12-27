@@ -135,6 +135,37 @@ class DirectoryTest < RadarTest
     assert_raises(TravelRadar::InvalidQuery) { directory(hotels: fake).hotels(city: "Atlantis", country: "TH") }
   end
 
+  def phuket(**changes)
+    { name: "ภูเก็ต", addresstype: "province", lat: "7.93", lon: "98.35", boundingbox: %w[7.75 8.20 98.25 98.48],
+      address: { country_code: "th" } }.merge(changes)
+  end
+
+  def test_a_place_by_its_name
+    fake = platform(body: [phuket])
+    place = directory({ language: "th" }, places: fake).place("  ภูเก็ต ")
+
+    assert_equal ["ภูเก็ต", "province", "TH", 7.93, 98.35], [place.name, place.kind, place.country, place.latitude, place.longitude]
+    assert_in_delta 28_000, place.radius, 500
+    assert_equal ["ภูเก็ต", "settlement", "th", "1"], fake.requests.first.params.values_at("q", "featureType", "accept-language", "limit")
+    assert_match(%r{\Atravel_radar/}, fake.requests.first.headers["user-agent"])
+    directory({ language: "th" }, places: fake).place("ภูเก็ต")
+    assert_equal 1, fake.requests.size, "the second search comes from the disk"
+  end
+
+  def test_an_unknown_place_is_nil_and_asked_for_once
+    fake = platform(body: [])
+    2.times { assert_nil directory(places: fake).place("Atlantis") }
+    assert_equal 1, fake.requests.size
+    assert_raises(TravelRadar::InvalidQuery) { directory(places: fake).place(" ") }
+  end
+
+  def test_a_place_that_cannot_be_looked_up_is_a_failure
+    [{ status: 429 }, { body: { error: "x" } }, { body: [phuket(lat: "x")] }, { body: [phuket(boundingbox: nil)] }].each do |answer|
+      assert_raises(TravelRadar::ProviderError, answer.inspect) { directory(places: platform(**answer)).place("ภูเก็ต") }
+    end
+    assert_empty Dir["#{@dir}/*"]
+  end
+
   def test_a_city_name_cannot_change_the_query
     fake = platform(body: osm)
     assert_raises(TravelRadar::InvalidQuery) { directory(hotels: fake).hotels(city: "a\"];out;\n.*\\", country: "TH") }

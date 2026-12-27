@@ -11,4 +11,5 @@ class HotelPrices < HotelSearch
   private
 
   def query = { **super, hotel_ids: { provider.to_sym => hotel } }
+  def center = {}
 end

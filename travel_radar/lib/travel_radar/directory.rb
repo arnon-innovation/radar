@@ -17,6 +17,9 @@ module TravelRadar
   Lodging = Data.define(:id, :name, :name_en, :kind, :latitude, :longitude, :distance, :address, :stars, :rooms,
                         :phone, :email, :website) { include Serializable }
 
+  # A city, district or the like. radius is about how far it reaches from its center, in meters.
+  Place = Data.define(:name, :kind, :country, :latitude, :longitude, :radius) { include Serializable }
+
   # Lists of airports, airlines and hotels from open data. No key and no quota, but no prices or availability.
   # Failures are raised as ProviderError.
   class Directory
@@ -26,16 +29,19 @@ module TravelRadar
       airports: "OurAirports (public domain)",
       airlines: "Wikidata (CC0)",
       airport_names: "Wikidata (CC0)",
-      hotels: "© OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright"
+      hotels: "© OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright",
+      places: "© OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright"
     }.freeze
 
     URLS = {
       airports: "https://davidmegginson.github.io/ourairports-data/airports.csv",
       wikidata: "https://query.wikidata.org/sparql",
-      hotels: "https://overpass-api.de/api/interpreter"
+      hotels: "https://overpass-api.de/api/interpreter",
+      places: "https://nominatim.openstreetmap.org/search"
     }.freeze
 
     DAY = 86_400
+    PLACE_TIMEOUT = 5 # someone is waiting for this one
     SIZES = %w[large_airport medium_airport small_airport].freeze
     PLACES = %w[city town island municipality village].freeze
     KINDS = %w[hotel hostel guest_house motel apartment].freeze
@@ -61,6 +67,7 @@ module TravelRadar
       invalid!("language must be a code such as \"th\"") unless @language.nil? || @language.match?(/\A[a-z]{2,3}\z/)
       @cache = FileCache.new(cache_dir)
       @http = HTTP.new(timeout: timeout)
+      @place_http = HTTP.new(timeout: [timeout, PLACE_TIMEOUT].min)
       @urls = URLS.merge(urls)
     end
 
@@ -82,6 +89,15 @@ module TravelRadar
 
     # The best known airline using this code: small or former airlines can share it.
     def airline(code) = all_airlines.find { |airline| airline.iata_code == code.to_s.strip.upcase }
+
+    # The best known city, district or the like of that name in any language, or nil. Gives the coordinates for a search
+    # of hotels. The public server is not for suggestions while typing: ask it once, for what was typed in the end.
+    def place(text)
+      text = text.to_s.strip.squeeze(" ")
+      invalid!("give the name of a place") if text.empty?
+      found = @cache.fetch("place-by-name/1/#{@language}/#{text.downcase}", max_age: 30 * DAY) { download_places(text) }
+      found.first&.then { |place| Place.new(**place) }
+    end
 
     # Places to stay within radius meters of the city center, or of a point. Nearest first.
     def hotels(city: nil, country: nil, latitude: nil, longitude: nil, radius: 5000, kinds: KINDS)
@@ -225,6 +241,19 @@ module TravelRadar
         nwr["tourism"~"^(#{KINDS.join("|")})$"]["name"](around:#{radius},#{center.join(",")});
         out tags center;
       QL
+    end
+
+    def download_places(text)
+      params = { q: text, format: "jsonv2", featureType: "settlement", addressdetails: 1, limit: 1,
+                 "accept-language": @language || "en" }
+      @place_http.get(@urls[:places], params: params).map do |place|
+        south, north, west, east = place.fetch("boundingbox").map { |degrees| Float(degrees) }
+        { name: place.fetch("name"), kind: place["addresstype"], country: place.dig("address", "country_code")&.upcase,
+          latitude: Float(place.fetch("lat")), longitude: Float(place.fetch("lon")),
+          radius: distance([south, west], [north, east]) / 2 }
+      end
+    rescue KeyError, NoMethodError, TypeError, ArgumentError => e
+      raise ProviderError, "OpenStreetMap answer not understood (#{e.class})"
     end
 
     def overpass(query)

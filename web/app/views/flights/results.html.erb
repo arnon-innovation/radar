@@ -1,5 +1,5 @@
 <%= render "searches/results", outcome: @outcome, unit: "เที่ยวบิน", nothing: "ไม่พบเที่ยวบินในวันที่เลือก",
       filter: [ "direct", "บินตรงเท่านั้น" ], orders: { "ราคาถูกสุด" => "price", "ใช้เวลาน้อยสุด" => "minutes" },
-      hint: ("ราคารวมไป-กลับแล้ว แสดงเฉพาะเที่ยวไป เลือกเที่ยวกลับต่อที่ Google Flights" if @outcome.results.any?(&:missing_return)) do |groups| %>
-  <%= render partial: "group", collection: groups %>
+      hint: ("ราคารวมไป-กลับแล้ว เที่ยวบินจาก Google Flights แสดงเที่ยวไปก่อน กดเลือกเที่ยวกลับได้ ใช้โควตา 1 ครั้งต่อเที่ยวไป" if @outcome.results.any?(&:missing_return)) do |groups| %>
+  <%= render partial: "group", collection: groups, locals: { search: @search } %>
 <% end %>

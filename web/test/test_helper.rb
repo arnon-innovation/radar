@@ -33,6 +33,13 @@ class FakeDirectory < TravelRadar::Directory
 
   attr_accessor :down
 
+  def place(text)
+    raise TravelRadar::ProviderError, "down" if down
+    return unless text == "ภูเก็ต"
+
+    TravelRadar::Place.new(name: text, kind: "province", country: "TH", latitude: 7.9, longitude: 98.3, radius: 57_000)
+  end
+
   private
 
   def all_airports = down ? raise(TravelRadar::ProviderError, "down") : AIRPORTS

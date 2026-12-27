@@ -53,6 +53,15 @@ TravelRadar.hotels(city: "Bangkok", country: "TH", check_in: "2027-02-01", check
 flights.to_json # for an API or a frontend
 ```
 
+Google Flights gives only the outbound flights of a round trip, with the price of the whole trip (`missing_return` is true).
+Search the same trip again with the offer someone chose to get its return flights. This uses quota again:
+
+```ruby
+trip = { from: "BKK", to: "NRT", depart_on: "2027-02-01", return_on: "2027-02-08", currency: "THB" }
+outbound = TravelRadar.flights(**trip).find(&:missing_return)
+TravelRadar.flights(**trip, outbound: outbound).each { |offer| puts "#{offer.legs.last.departs_at} #{offer.price}" }
+```
+
 Hotels can also be searched with `latitude:`, `longitude:` and `radius:` (meters), and for several rooms with
 `rooms: [{ adults: 2 }, { adults: 1, children_ages: [6] }]`.
 
@@ -70,6 +79,7 @@ directory.airports("bangkok").map(&:iata_code)  # ["BKK", "DMK"]
 directory.airports("TYO")                       # the airports of Tokyo
 directory.airline("TG").name                    # "Thai Airways"
 directory.airlines(country: "TH")
+directory.place("ภูเก็ต")                        # coordinates and size of a city or district, in any language, or nil
 directory.hotels(city: "Bangkok", country: "TH", radius: 5000) # nearest to the city center first
 directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
 ```
@@ -79,6 +89,7 @@ directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
 | Airports | [OurAirports](https://ourairports.com/data/) | public domain | 30 days |
 | Airlines, airport names | [Wikidata](https://www.wikidata.org) | CC0 | 30 days |
 | Hotels | [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL: show "© OpenStreetMap contributors" | 7 days |
+| Places | OpenStreetMap | ODbL, as above | 30 days |
 
 - Set `config.language = "th"` to also find airports by their Thai names: `directory.airports("กรุงเทพ")`. Any language of
   Wikidata works. The first call then takes up to a minute, and airports without a name there keep the English one.
@@ -89,6 +100,9 @@ directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
   that stopped flying are still listed.
 - Hotels come from the public Overpass server, which is meant for light use. For a busy site run your own and use
   `TravelRadar::Directory.new(urls: { hotels: "https://overpass.example.com/api/interpreter" })`.
+- `place` asks the public Nominatim server, which allows [one request a second](https://operations.osmfoundation.org/policies/nominatim/)
+  and no suggestions while someone types. For more, run your own and set `urls: { places: "..." }`. Give the coordinates to
+  `TravelRadar.hotels` to search LiteAPI for a city whose country you do not know.
 - There is no free, current list of routes or timetables. To see who flies where on a date, use `TravelRadar.flights`.
 
 ## Before you show a price
@@ -96,7 +110,7 @@ directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
 - `offer.mode` is `:live`, `:cached` or `:test`. Never show `:test` offers to customers: they come from a sandbox.
 - `offer.estimated` is true when the total was worked out from a price per person or per night.
 - `offer.missing_return` is true for round trips from Google Flights: the price is for the whole trip, but the return
-  flight is not chosen yet.
+  flight is not chosen yet. Search again with `outbound:` to choose it.
 - Duffel quotes in the currency of your account. An offer in another currency has no `comparable_price` and is listed
   last, unless you set `config.exchange = ->(amount, from, to) { ... }`.
 - Google Hotels mixes in vacation rentals: check `offer.property_type`. In a search by city it names the
