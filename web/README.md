@@ -51,18 +51,27 @@ The second command starts the image without any key and checks it. What the host
 - **One instance.** The count lives in SQLite, so a second instance would count on its own.
 - **Requests of 30 seconds.** A search can take 25.
 
-Set `RADAR_PASSWORD`, `SECRET_KEY_BASE` (`openssl rand -hex 64`) and a platform key as secrets of the host, never in the
-image. Use `/up` as the health check: it needs no password.
+It runs on our own server ([ADR 0005](../docs/adr/0005-own-server.md)). Put the secrets in a file there that only the owner
+can read (`chmod 600 radar.env`), never in the image:
 
-After the first start, run `bin/docker-entrypoint bin/rails directory:download` in the container. Otherwise the first
-visitor waits up to a minute for the airport list. Start every command this way: a shell in the container is root, and the
-app cannot write to files that root makes.
+```
+RADAR_PASSWORD=...
+SECRET_KEY_BASE=...
+SERPAPI_API_KEY=...
+```
 
-### Railway
+`openssl rand -hex 64` makes a `SECRET_KEY_BASE`. Then start the app, for the web server in front of it only:
 
-[ADR 0004](../docs/adr/0004-hosting.md) chose its free plan. The settings of the service:
+```bash
+docker run -d --name radar-web --restart unless-stopped --env-file radar.env -p 127.0.0.1:3000:3000 -v radar_storage:/app/web/storage radar-web
+```
 
-- Source: this repository, branch `master`, with **Wait for CI** on. Leave the root directory empty.
-- Variables: `RAILWAY_DOCKERFILE_PATH=web/Dockerfile`, and the secrets above. Railway sets `PORT` itself.
-- A volume at `/app/web/storage`. Do not set `RAILWAY_RUN_UID`.
-- Health check path: `/up`.
+Download the airport list once. Otherwise the first visitor waits up to a minute for it:
+
+```bash
+docker exec radar-web bin/docker-entrypoint bin/rails directory:download
+```
+
+Start every command through `bin/docker-entrypoint`: a shell in the container is root, and the app cannot write to files
+that root makes. For a new version, build the image again, remove the container with `docker rm -f radar-web` and start it
+as above: the volume keeps the count. `/up` is the health check and needs no password.

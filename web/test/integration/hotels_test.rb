@@ -87,6 +87,14 @@ class HotelsTest < ActionDispatch::IntegrationTest
     assert_select ".price span", 0
   end
 
+  test "fees paid at the hotel are listed, in the currency they are asked in" do
+    fees = [ TravelRadar::Money.of(300, "THB"), TravelRadar::Money.of("12.5", "USD"), TravelRadar::Money.of(0, "THB") ]
+    FakePlatform.answer = ->(_) { [ room(nights: 1, pay_at_property: fees) ] }
+    results(check_out: "2027-02-11")
+
+    assert_select ".price span", text: "จ่ายเพิ่มที่พัก ฿300 + 12.50 USD"
+  end
+
   test "a rental without a booking link names the site that lets it" do
     FakePlatform.answer = ->(_) { [ room(property_type: "vacation rental", website: "https://www.agoda.com/x?y=1") ] }
     results
@@ -147,7 +155,7 @@ class HotelsTest < ActionDispatch::IntegrationTest
   test "the booking sites of one hotel are listed cheapest first, and asked for once" do
     FakePlatform.answer = lambda do |_|
       [ room(price: 9500, seller: "Agoda", booking_url: "https://agoda.example/1"),
-        room(price: 9000, seller: "<b>Trip</b>", booking_url: "https://trip.example/1"), room(price: 1, seller: "Google Hotels") ]
+        room(price: 9000, seller: "<b>Trip</b>", booking_url: "https://trip.example/1", sponsored: true), room(price: 1, seller: "Google Hotels") ]
     end
     2.times { prices }
 
@@ -155,6 +163,8 @@ class HotelsTest < ActionDispatch::IntegrationTest
     assert_equal [ "<b>Trip</b>", "Agoda" ], css_select(".sites li > span:first-child").map(&:text)
     assert_equal [ "฿9,000", "฿9,500" ], css_select(".sites strong").map(&:text)
     assert_select ".sites a[href='https://trip.example/1'][target=_blank][rel~=noopener]"
+    assert_select ".sites li:first-child .tag", text: "โฆษณา"
+    assert_select ".sites .tag", 1
     assert_equal [ { fake: "Chg_a-1" } ], FakePlatform.queries.map(&:hotel_ids)
     assert_equal 1, LiveSearch.count
   end

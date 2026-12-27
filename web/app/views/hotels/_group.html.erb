@@ -15,7 +15,9 @@
   <div class="price">
     <strong><%= baht(offer.price) %></strong>
     <% if offer.nights > 1 %><span>คืนละ <%= baht(offer.price_per_night.with(amount: offer.price_per_night.amount.round)) %></span><% end %>
-    <% if offer.pay_at_property&.amount&.positive? %><span>จ่ายเพิ่มที่พัก <%= baht(offer.pay_at_property) %></span><% end %>
+    <% fees = Array(offer.pay_at_property).select { |fee| fee.amount.positive? } %>
+    <% if fees.any? %><span>จ่ายเพิ่มที่พัก <%= fees.map { |fee| baht(fee) }.join(" + ") %></span><% end %>
+    <% if offer.sponsored %><span class="tag">โฆษณา</span><% end %>
     <%= render "searches/tags", offer: offer %>
     <%= hotel_link(offer) %>
     <% group.offers.drop(1).each do |other| %><span><%= other.seller %> <%= baht(other.price) %></span><% end %>

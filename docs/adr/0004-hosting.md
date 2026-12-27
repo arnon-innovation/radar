@@ -1,6 +1,6 @@
 # ADR 0004: The web app runs on the free plan of Railway
 
-Status: Approved
+Status: Superseded by [ADR 0005](0005-own-server.md)
 Date: 2026-12-27
 
 ## Context

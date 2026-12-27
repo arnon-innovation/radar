@@ -130,6 +130,7 @@ class ProvidersTest < RadarTest
                  (results.map { |offer| [offer.seller, offer.price.to_s] })
     assert_equal [false, "https://google.example/Trip.com", "p1"],
                  [results.any?(&:estimated), results.first.booking_url, results.first.hotel_id]
+    assert_equal ["Booking.com"], results.select(&:sponsored).map(&:seller), "Agoda is in the list as well"
     assert_equal [{ liteapi: "has no id for this hotel" }, 0], [results.skipped, other.requests.size]
   end
 

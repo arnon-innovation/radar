@@ -42,7 +42,7 @@ wait_until_up() {
   check "$1" 200 "$(status)"
 }
 
-# Without the copy, the disk belongs to root, as it does on Railway.
+# Without the copy, the disk belongs to root, as it does on some hosts.
 root_disk="type=volume,src=$disk,dst=/app/web/storage,volume-nocopy"
 check "the disk belongs to root" 0 \
   "$(docker run --rm --mount "$root_disk" --entrypoint stat "$image" -c %u /app/web/storage)"

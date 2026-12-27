@@ -11,6 +11,7 @@
         <li>
           <span><%= offer.seller %></span>
           <strong><%= baht(offer.price) %></strong>
+          <% if offer.sponsored %><span class="tag">โฆษณา</span><% end %>
           <%= render "searches/tags", offer: offer %>
           <%= outside_link("ไปเว็บจอง", offer.booking_url) %>
         </li>
