@@ -43,6 +43,10 @@ module TravelRadar
     end
 
     def answer(provider, kind, query)
+      if kind == :hotels && query.hotel_ids.any? && !query.hotel_ids.key?(provider.name)
+        raise Provider::Skipped, "has no id for this hotel"
+      end
+
       provider.public_send(kind, query)
     rescue Provider::Skipped => e
       e

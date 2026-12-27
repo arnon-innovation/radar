@@ -65,11 +65,14 @@ module TravelRadar
     include QueryChecks
 
     attr_reader :city, :country, :latitude, :longitude, :radius, :check_in, :check_out, :rooms,
-                :nationality, :currency
+                :nationality, :currency, :hotel_ids
 
     # One room by default. For several, pass rooms: [{ adults: 2 }, { adults: 1, children_ages: [6] }].
+    # hotel_ids asks for the prices of one hotel only: { serpapi: offer.hotel_id }. Each platform has its own ids, so
+    # the platforms that are not named are skipped.
     def initialize(check_in:, check_out:, city: nil, country: nil, latitude: nil, longitude: nil, radius: 5000,
-                   adults: 2, children_ages: [], rooms: nil, nationality: nil, currency: "USD")
+                   adults: 2, children_ages: [], rooms: nil, nationality: nil, currency: "USD",
+                   hotel_ids: {})
       @city = city.to_s.strip.then { |c| c unless c.empty? }
       @latitude = latitude
       @longitude = longitude
@@ -83,6 +86,8 @@ module TravelRadar
       invalid!("rooms is empty") if @rooms.empty?
       @nationality = nationality && code(nationality, /\A[A-Z]{2}\z/, "nationality (2 letters)")
       @currency = code(currency, /\A[A-Z]{3}\z/, "currency")
+      @hotel_ids = hotel_ids.to_h.transform_keys(&:to_sym)
+      invalid!("hotel_ids must be ids by platform") unless @hotel_ids.values.all? { |id| id.is_a?(String) && !id.empty? }
     end
 
     def nights = (check_out - check_in).to_i

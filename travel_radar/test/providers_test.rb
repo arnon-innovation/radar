@@ -118,6 +118,35 @@ class ProvidersTest < RadarTest
                   results.first.website]
   end
 
+  def test_google_hotels_names_the_booking_sites_of_one_hotel
+    site = ->(name, nightly, total) { { source: name, link: "https://google.example/#{name}", rate_per_night: { extracted_lowest: nightly }, total_rate: { extracted_lowest: total } } }
+    fake = platform(body: google_property(prices: [site["Trip.com", 2300, 4599], site["Agoda", 2400, 4801]],
+                                          featured_prices: [site["Agoda", 2500, 5000], site["Booking.com", 2350, 4700]]))
+    other = platform
+    results = search({ serpapi: fake, liteapi: other }).hotels(hotel_query(currency: "THB", hotel_ids: { "serpapi" => "p1" }))
+
+    assert_equal ["p1", "Bangkok, TH"], fake.requests.first.params.values_at("property_token", "q")
+    assert_equal [["Trip.com", "4599.00 THB"], ["Booking.com", "4700.00 THB"], ["Agoda", "4801.00 THB"]],
+                 (results.map { |offer| [offer.seller, offer.price.to_s] })
+    assert_equal [false, "https://google.example/Trip.com", "p1"],
+                 [results.any?(&:estimated), results.first.booking_url, results.first.hotel_id]
+    assert_equal [{ liteapi: "has no id for this hotel" }, 0], [results.skipped, other.requests.size]
+  end
+
+  def test_google_hotels_with_no_price_for_one_hotel
+    bare = google_property(prices: nil, rate_per_night: nil, total_rate: nil).compact
+    results = search({ serpapi: platform(body: bare) }).hotels(hotel_query(hotel_ids: { serpapi: "p1" }))
+
+    assert_equal [{ serpapi: :ok }, 0], [results.statuses, results.size]
+  end
+
+  def test_liteapi_is_not_asked_for_one_hotel
+    fake = platform
+    results = search({ liteapi: fake }).hotels(hotel_query(hotel_ids: { liteapi: "lp1" }))
+
+    assert_equal ["cannot be asked for one hotel yet", 0], [results.skipped[:liteapi], fake.requests.size]
+  end
+
   def test_google_hotels_skips_what_it_cannot_search
     results = search({ serpapi: platform }).hotels(hotel_query(rooms: [{ adults: 2 }, { adults: 1 }]))
     assert_equal "searches one room at a time", results.skipped[:serpapi]

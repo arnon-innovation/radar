@@ -10,11 +10,16 @@ module Searching
     flash.now[:alert] = "โหลดรายชื่อสนามบินไม่ได้ ลองใหม่อีกครั้ง"
   end
 
-  def results
+  def results = answer(search_class)
+
+  private
+
+  # Runs a search and shows its offers in the frame that asked.
+  def answer(kind)
     # The header can only be sent by our own page, so a link elsewhere cannot make a colleague spend quota.
     return redirect_to({ action: :index, params: search_params }) unless turbo_frame_request?
 
-    @search = search_class.new(search_params)
+    @search = kind.new(params.permit(*kind.attribute_names))
     return render_problem("ข้อมูลค้นหาไม่ถูกต้อง ลองค้นใหม่") if @search.invalid?
 
     @outcome = @search.outcome
@@ -25,8 +30,6 @@ module Searching
   rescue TravelRadar::ProviderError
     render_problem("โหลดรายชื่อสนามบินไม่ได้ ลองใหม่อีกครั้ง")
   end
-
-  private
 
   def search_params = params.permit(*search_class.attribute_names)
 

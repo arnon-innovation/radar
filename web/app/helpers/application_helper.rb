@@ -54,5 +54,13 @@ module ApplicationHelper
       outside_link(rental?(offer) ? "ดูที่ #{site}" : "เว็บไซต์ที่พัก", offer.website)
   end
 
+  # The search for the booking sites of a hotel, or nil when they are known already.
+  def prices_of(offer, search)
+    return if offer.booking_url || offer.hotel_id.nil?
+
+    prices = HotelPrices.new(search.to_params.merge(provider: offer.provider.to_s, hotel: offer.hotel_id))
+    prices if prices.valid?
+  end
+
   def problems(results) = results.errors.map { |name, error| "#{platform(name)} #{problem_with(error)}" }.join(", ")
 end

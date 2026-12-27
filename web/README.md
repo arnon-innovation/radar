@@ -19,7 +19,7 @@ http://localhost:3000. After that, `bin/dev` is enough.
 |---|---|
 | `SERPAPI_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TRAVELPAYOUTS_TOKEN` | Keys of the platforms. At least one is needed. Hotels need `SERPAPI_API_KEY`: LiteAPI also asks for a country, which the page does not have. |
 | `RADAR_PASSWORD` | Shared password, with any user name. Required in production. |
-| `RADAR_MONTHLY_SEARCHES` | Searches a month, flights and hotels together, before the app stops. 240 when not set. |
+| `RADAR_MONTHLY_SEARCHES` | Searches a month, flights, hotels and price comparisons together, before the app stops. 240 when not set. |
 | `SECRET_KEY_BASE` | Required in production. |
 
 Without `RADAR_PASSWORD` the app is open to anyone who can reach it in development, so do not share your development server.
