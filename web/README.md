@@ -2,6 +2,20 @@
 
 Flight and hotel search for the team, on top of the [travel_radar](../travel_radar) gem. See [ADR 0003](../docs/adr/0003-search-web-app.md).
 
+## What it does
+
+The pages are in Thai, and so can be the names of airports and cities typed in them.
+
+- **Flights:** one way or round trip, for up to 9 adults and children. For a round trip from Google Flights, choose an
+  outbound flight to see its return flights with the price of the whole trip.
+- **Hotels:** one room for up to 6 adults and 6 children. The same hotel on two platforms is one entry. A button compares
+  the booking sites of one hotel.
+- Offers can be sorted, and filtered to direct flights or to hotels without rentals.
+
+It does not book: the links lead to the sites that sell. A search, the return flights of one flight and the booking sites of
+one hotel each count as one search of the monthly limit. The same search within 30 minutes
+(5 when a platform failed) comes from the cache and is free.
+
 ## Run it on your computer
 
 Needs Ruby 3.4.13. Save a key first with `ruby ../travel_radar/script/set_keys.rb`.
@@ -63,7 +77,7 @@ SECRET_KEY_BASE=...
 SERPAPI_API_KEY=...
 ```
 
-`openssl rand -hex 64` makes a `SECRET_KEY_BASE`. Then start the app, for the web server in front of it only:
+Add the keys of other platforms in the same way. `openssl rand -hex 64` makes a `SECRET_KEY_BASE`. Then start the app, for the web server in front of it only:
 
 ```bash
 docker run -d --name radar-web --restart unless-stopped --env-file radar.env -p 127.0.0.1:3000:3000 -v radar_storage:/app/web/storage radar-web

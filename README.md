@@ -2,12 +2,13 @@
 
 [![CI](https://github.com/arnon-innovation/radar/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/arnon-innovation/radar/actions/workflows/ci.yml)
 
-Search flights and hotels across several travel platforms at once and compare the prices.
+Search flights and hotels across several travel platforms at once and compare the prices: Google Flights and Google Hotels
+(through SerpApi), Duffel, Aviasales (Travelpayouts) and LiteAPI.
 
 | Folder | What it is |
 |---|---|
-| [travel_radar](travel_radar) | The Ruby gem that asks the platforms and puts their answers in one format. Anyone can use it in their own project. |
-| [web](web) | The search pages for the team, built on the gem: flights with their return, hotels, and the booking sites of one hotel. |
+| [travel_radar](travel_radar) | The Ruby gem that asks the platforms and puts their answers in one format. It also has free lists of airports, airlines and hotels. Anyone can use it in their own project. |
+| [web](web) | The search pages for the team, in Thai, built on the gem: flights with their return, hotels, and the booking sites of one hotel. |
 | [docs/adr](docs/adr) | The decisions behind both, and why they were made. |
 
 ## Use the gem
