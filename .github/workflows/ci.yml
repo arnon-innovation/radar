@@ -12,7 +12,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# No job needs a key: the tests use a fake platform. The old application at the root is not tested.
+# No job needs a key: the tests use a fake platform.
 jobs:
   gem:
     name: Gem, Ruby ${{ matrix.ruby }}
