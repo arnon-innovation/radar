@@ -1,6 +1,6 @@
 # ADR 0006: OpenStreetMap finds the place of a hotel search
 
-Status: Proposed
+Status: Approved
 Date: 2026-12-27
 
 ## Context
