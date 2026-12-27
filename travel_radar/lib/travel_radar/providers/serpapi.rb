@@ -82,13 +82,15 @@ module TravelRadar
       def hotel_offers(property, query)
         lowest = property.dig("rate_per_night", "extracted_lowest")
         total = property.dig("total_rate", "extracted_lowest")
-        sites = property.fetch("prices", []) + property.fetch("featured_prices", [])
-        offers = sites.uniq { |price| price["source"] }.filter_map do |price|
+        sites = property.fetch("prices", []).map { |price| [price, false] } +
+                property.fetch("featured_prices", []).map { |price| [price, true] }
+        offers = sites.uniq { |price, _| price["source"] }.filter_map do |price, sponsored|
           nightly = price.dig("rate_per_night", "extracted_lowest") or next
           exact = price.dig("total_rate", "extracted_lowest") || (total if nightly == lowest)
           hotel_offer(property, query, seller: price["source"], refundable: price["free_cancellation"],
                                        price: Money.of(exact || (nightly * query.nights), query.currency),
-                                       estimated: exact.nil? && query.nights > 1, booking_url: price["link"])
+                                       estimated: exact.nil? && query.nights > 1, booking_url: price["link"],
+                                       sponsored: sponsored)
         end
         return offers if offers.any? || total.nil?
 

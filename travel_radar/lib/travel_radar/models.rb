@@ -76,18 +76,20 @@ module TravelRadar
     end
   end
 
-  # price covers the whole stay and every room. pay_at_property is on top of it.
+  # price covers the whole stay and every room. pay_at_property lists the fees on top of it, one for each currency.
   # website is the hotel's own site, which may ask another price; booking_url leads to this offer.
+  # sponsored is true when the platform shows the offer as an advertisement.
   HotelOffer = Data.define(:provider, :id, :hotel_id, :name, :seller, :price, :comparable_price, :nights,
                            :pay_at_property, :suggested_price, :mode, :estimated, :address, :latitude,
                            :longitude, :stars, :rating, :rating_scale, :review_count, :room_name, :board,
-                           :refundable, :image_url, :booking_url, :property_type, :website) do
+                           :refundable, :image_url, :booking_url, :property_type, :website, :sponsored) do
     include Serializable
 
     def initialize(id: nil, hotel_id: nil, comparable_price: nil, pay_at_property: nil, suggested_price: nil,
                    mode: :live, estimated: false, address: nil, latitude: nil, longitude: nil, stars: nil,
                    rating: nil, rating_scale: nil, review_count: nil, room_name: nil, board: nil,
-                   refundable: nil, image_url: nil, booking_url: nil, property_type: nil, website: nil, **rest)
+                   refundable: nil, image_url: nil, booking_url: nil, property_type: nil, website: nil,
+                   sponsored: false, **rest)
       super
     end
 

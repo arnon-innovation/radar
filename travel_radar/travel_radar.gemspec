@@ -14,10 +14,11 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 3.2"
   spec.metadata = {
     "source_code_uri" => "https://github.com/arnon-innovation/radar/tree/master/travel_radar",
+    "changelog_uri" => "https://github.com/arnon-innovation/radar/blob/master/travel_radar/CHANGELOG.md",
     "rubygems_mfa_required" => "true"
   }
 
-  spec.files = Dir.chdir(__dir__) { Dir["lib/**/*.rb", "README.md", "LICENSE.txt"] }
+  spec.files = Dir.chdir(__dir__) { Dir["lib/**/*.rb", "README.md", "CHANGELOG.md", "LICENSE.txt"] }
   spec.require_paths = ["lib"]
 
   # Default gems until Ruby 3.4, bundled gems since.

@@ -103,6 +103,7 @@ directory.hotels(latitude: 7.89, longitude: 98.30, kinds: %w[hotel hostel])
   booking site for those only. For hotels the seller is "Google Hotels" and there is no `booking_url`, only the hotel's
   own `website`. Ask for one hotel with `hotel_ids` to get its booking sites. Only Google Hotels can do that so far.
 - `pay_at_property` lists hotel fees that are not in the price.
+- `offer.sponsored` is true for a booking site that Google Hotels shows as an advertisement only.
 - `suggested_price` is the public selling price given by LiteAPI. LiteAPI asks you to show that one in public listings.
 
 ## When a platform fails
