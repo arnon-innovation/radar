@@ -1,21 +1,7 @@
 <% offer = group.best %>
 <%= tag.li class: "offer", data: { offers_target: "item", price: offer.comparable_price&.amount&.to_f, minutes: offer.duration_minutes || offer.legs.first.duration_minutes, tags: ("direct" if offer.stops.zero?) } do %>
   <div class="legs">
-    <% offer.legs.each do |leg| %>
-      <div class="leg">
-        <div class="airline">
-          <strong><%= leg.segments.map { |s| s.airline_name || s.airline_code }.compact.uniq.join(", ") %></strong>
-          <span><%= leg.segments.filter_map(&:flight_number).join(", ") %></span>
-          <% operators = leg.segments.filter_map { |s| s.operating_airline unless s.operating_airline == s.airline_name }.uniq %>
-          <% if operators.any? %><span>บินโดย <%= operators.join(", ") %></span><% end %>
-        </div>
-        <div class="times">
-          <strong><%= leg.departs_at[11, 5] %> <%= leg.origin %> – <%= leg.arrives_at&.slice(11, 5) %> <%= leg.destination %></strong>
-          <% if days_later(leg) %><small><%= days_later(leg) %></small><% end %>
-          <span><%= [ l(Date.parse(leg.departs_at[0, 10])), duration(leg.duration_minutes), stops(leg) ].compact.join(" · ") %></span>
-        </div>
-      </div>
-    <% end %>
+    <%= render partial: "flights/leg", collection: offer.legs %>
   </div>
   <div class="price">
     <strong><%= baht(offer.price) %></strong>
@@ -23,4 +9,10 @@
     <%= outside_link("ดูที่ #{platform(offer.provider)}", offer.booking_url) %>
     <% group.offers.drop(1).each do |other| %><span><%= platform(other.provider) %> <%= baht(other.price) %></span><% end %>
   </div>
+  <% if offer.missing_return && offer.id.present? %>
+    <%= turbo_frame_tag returns_frame(offer), aria: { live: "polite" } do %>
+      <%= link_to "เลือกเที่ยวกลับ", flights_returns_path(search.to_params.merge(outbound: offer.id)), class: "button compare", rel: "nofollow",
+            aria: { label: "เลือกเที่ยวกลับของ #{offer.legs.first.segments.filter_map(&:flight_number).join(", ")} ออก #{offer.legs.first.departs_at[11, 5]}" } %>
+    <% end %>
+  <% end %>
 <% end %>

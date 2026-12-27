@@ -1,5 +1,5 @@
 <% offer = group.best %>
-<%= tag.li class: "offer", data: { offers_target: "item", price: offer.comparable_price&.amount&.to_f, rating: offer.rating, tags: ("hotel" unless rental?(offer)) } do %>
+<%= tag.li class: "offer", data: { offers_target: "item", price: offer.comparable_price&.amount&.to_f, rating: rating_share(offer), tags: ("hotel" unless rental?(offer)) } do %>
   <% if offer.image_url.to_s.start_with?("https://") %>
     <%= image_tag offer.image_url, alt: "", class: "photo", loading: "lazy", referrerpolicy: "no-referrer" %>
   <% end %>
@@ -19,11 +19,12 @@
     <% if fees.any? %><span>จ่ายเพิ่มที่พัก <%= fees.map { |fee| baht(fee) }.join(" + ") %></span><% end %>
     <% if offer.sponsored %><span class="tag">โฆษณา</span><% end %>
     <%= render "searches/tags", offer: offer %>
-    <%= hotel_link(offer) %>
+    <% if partners_only?(offer) %><span>ราคาจาก <%= platform(offer.provider) %> จองผ่านหน้านี้ไม่ได้</span><% end %>
+    <%= group.offers.lazy.filter_map { |found| hotel_link(found) }.first %>
     <% group.offers.drop(1).each do |other| %><span><%= other.seller %> <%= baht(other.price) %></span><% end %>
   </div>
-  <% if (prices = prices_of(offer, search)) %>
-    <%= turbo_frame_tag "prices_#{offer.hotel_id}", aria: { live: "polite" } do %>
+  <% if (prices = prices_of(group, search)) %>
+    <%= turbo_frame_tag "prices_#{prices.hotel}", aria: { live: "polite" } do %>
       <%= link_to "เทียบราคาเว็บจอง", hotels_prices_path(prices.to_params), class: "button compare", rel: "nofollow",
             aria: { label: "เทียบราคาเว็บจองของ #{offer.name}" } %>
     <% end %>

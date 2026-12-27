@@ -37,10 +37,12 @@ module TravelRadar
 
     CABINS = %i[economy premium_economy business first].freeze
 
-    attr_reader :from, :to, :depart_on, :return_on, :adults, :children_ages, :cabin, :max_stops, :currency
+    attr_reader :from, :to, :depart_on, :return_on, :adults, :children_ages, :cabin, :max_stops, :currency, :outbound
 
+    # outbound asks for the return flights that go with an offer whose missing_return is true. Search for the same trip
+    # as the one that gave the offer. Only the platform of the offer is asked.
     def initialize(from:, to:, depart_on:, return_on: nil, adults: 1, children_ages: [], cabin: :economy,
-                   max_stops: nil, currency: "USD")
+                   max_stops: nil, currency: "USD", outbound: nil)
       @from = code(from, /\A[A-Z]{3}\z/, "from (IATA code)")
       @to = code(to, /\A[A-Z]{3}\z/, "to (IATA code)")
       invalid!("from and to are the same") if @from == @to
@@ -54,11 +56,17 @@ module TravelRadar
       invalid!("cabin must be one of #{CABINS.join(", ")}") unless CABINS.include?(@cabin)
       @max_stops = max_stops && count(max_stops, 0..2, "max_stops")
       @currency = code(currency, /\A[A-Z]{3}\z/, "currency")
+      @outbound = outbound
+      invalid!("outbound must be an offer of a round trip without its return flight") unless outbound.nil? || open_return?
     end
 
     def round_trip? = !return_on.nil?
     def infants = children_ages.count { |age| age < 2 }
     def seats = adults + children_ages.size - infants
+
+    private
+
+    def open_return? = round_trip? && outbound.is_a?(FlightOffer) && outbound.missing_return && !outbound.id.nil?
   end
 
   class HotelQuery

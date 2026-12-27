@@ -7,7 +7,7 @@ Search flights and hotels across several travel platforms at once and compare th
 | Folder | What it is |
 |---|---|
 | [travel_radar](travel_radar) | The Ruby gem that asks the platforms and puts their answers in one format. Anyone can use it in their own project. |
-| [web](web) | The search pages for the team, built on the gem: flights, hotels, and the booking sites of one hotel. |
+| [web](web) | The search pages for the team, built on the gem: flights with their return, hotels, and the booking sites of one hotel. |
 | [docs/adr](docs/adr) | The decisions behind both, and why they were made. |
 
 ## Use the gem

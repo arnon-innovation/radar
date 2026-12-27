@@ -1,0 +1,22 @@
+<%= turbo_frame_tag turbo_frame_request_id do %>
+  <% results = @outcome.results %>
+  <% if results.failed? %>
+    <p class="hint" role="alert">ค้นเที่ยวกลับไม่สำเร็จ: <%= problems(results) %></p>
+  <% elsif results.empty? %>
+    <p class="hint">ไม่พบเที่ยวกลับในวันที่เลือก</p>
+  <% else %>
+    <% first, more = results.first(8), results.drop(8) %>
+    <ul class="sites returns" aria-label="เที่ยวกลับ">
+      <%= render partial: "return", collection: first, as: :offer %>
+    </ul>
+    <% if more.any? %>
+      <details>
+        <summary>ดูเที่ยวกลับอีก <%= more.size %> เที่ยวบิน</summary>
+        <ul class="sites returns" aria-label="เที่ยวกลับเพิ่มเติม">
+          <%= render partial: "return", collection: more, as: :offer %>
+        </ul>
+      </details>
+    <% end %>
+    <p class="hint">ราคารวมไป-กลับ ค้นเมื่อ <%= @outcome.searched_at.strftime("%H:%M น.") %> · เดือนนี้ค้นได้อีก <%= LiveSearch.remaining %> ครั้ง</p>
+  <% end %>
+<% end %>

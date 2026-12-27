@@ -1,0 +1,6 @@
+<li>
+  <%= render "flights/leg", leg: offer.legs.last %>
+  <strong><%= baht(offer.price) %></strong>
+  <%= render "searches/tags", offer: offer %>
+  <%= outside_link("ดูที่ #{platform(offer.provider)}", offer.booking_url) %>
+</li>

@@ -45,18 +45,21 @@ module TravelRadar
         { engine: "google_flights", type: query.round_trip? ? 1 : 2, departure_id: query.from, arrival_id: query.to,
           outbound_date: query.depart_on.iso8601, return_date: query.return_on&.iso8601,
           travel_class: CABINS.fetch(query.cabin), stops: query.max_stops && (query.max_stops + 1),
-          adults: query.seats - children, children: children, infants_on_lap: query.infants, currency: query.currency }
+          adults: query.seats - children, children: children, infants_on_lap: query.infants, currency: query.currency,
+          departure_token: query.outbound&.id }
       end
 
-      # For a round trip Google gives the full price but only the outbound flights: the return is chosen later.
+      # For a round trip Google gives the full price but only the outbound flights. Asking again with the token of one of
+      # them gives the return flights, again with the price of the whole trip.
       def flight_offer(flight, query, google_url)
         segments = flight.fetch("flights").map { |segment| segment(segment) }
         leg = Leg.new(origin: segments.first.origin, destination: segments.last.destination,
                       departs_at: segments.first.departs_at, arrives_at: segments.last.arrives_at,
                       duration_minutes: flight["total_duration"], stops: segments.size - 1, segments: segments)
-        FlightOffer.new(provider: name, id: flight["booking_token"] || flight["departure_token"], legs: [leg],
-                        price: Money.of(flight["price"], query.currency), missing_return: query.round_trip?,
-                        booking_url: google_url)
+        missing_return = query.round_trip? && query.outbound.nil?
+        FlightOffer.new(provider: name, id: flight[missing_return ? "departure_token" : "booking_token"],
+                        legs: [*query.outbound&.legs, leg], price: Money.of(flight["price"], query.currency),
+                        missing_return: missing_return, booking_url: google_url)
       end
 
       def segment(segment)

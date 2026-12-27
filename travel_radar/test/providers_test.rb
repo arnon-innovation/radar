@@ -95,6 +95,25 @@ class ProvidersTest < RadarTest
     assert_equal [true, nil, nil], [offer.missing_return, offer.duration_minutes, offer.match_key]
   end
 
+  def test_google_flights_gives_the_return_flights_of_one_outbound_flight
+    outbound = google_flight.merge(departure_token: "dep", booking_token: nil).compact
+    back = google_flight(price: 9100, number: "TG 643")
+    back[:flights][0].merge!(departure_airport: { id: "NRT", time: "#{BACK} 17:00" }, arrival_airport: { id: "BKK", time: "#{BACK} 22:00" })
+    fake = platform(body: ->(request) { { best_flights: [request.params["departure_token"] ? back : outbound] } })
+    other = platform
+    search = search({ serpapi: fake, duffel: other })
+    chosen = search({ serpapi: fake }).flights(flight_query(return_on: BACK, currency: "THB")).first
+    results = search.flights(flight_query(return_on: BACK, currency: "THB", outbound: chosen))
+    offer = results.first
+
+    assert_equal ["dep", "1", "BKK", "NRT", BACK.iso8601],
+                 fake.requests.last.params.values_at("departure_token", "type", "departure_id", "arrival_id", "return_date")
+    assert_equal [%w[BKK NRT], %w[NRT BKK]], offer.legs.map { |leg| [leg.origin, leg.destination] }
+    assert_equal ["9100.00 THB", "tok", false, 680, "TG641@#{DEPART}|TG643@#{BACK}"],
+                 [offer.price.to_s, offer.id, offer.missing_return, offer.duration_minutes, offer.match_key]
+    assert_equal [{ duffel: "did not offer this outbound flight" }, 0], [results.skipped, other.requests.size]
+  end
+
   def test_google_without_results_is_empty_but_other_errors_are_failures
     none = platform(body: { error: "Google Flights hasn't returned any results for this query." })
     assert_equal [{ serpapi: :ok }, 0], search({ serpapi: none }).flights(flight_query).then { |r| [r.statuses, r.size] }

@@ -75,6 +75,81 @@ class HotelsTest < ActionDispatch::IntegrationTest
     assert_equal [ { adults: 2, children_ages: [] } ], query.rooms
   end
 
+  test "children are sent by age, also when booking sites are compared" do
+    FakePlatform.answer = ->(_) { [ room(hotel_id: "Chg_a-1") ] }
+    results(children: "0, 7")
+    assert_equal "0, 7", Rack::Utils.parse_query(URI(css_select("a.compare").first["href"]).query)["children"]
+    prices(children: "0, 7")
+    assert_equal [ [ { adults: 2, children_ages: [ 0, 7 ] } ] ] * 2, FakePlatform.queries.map(&:rooms)
+
+    { "x" => /ใส่อายุ/, "1,2,3,4,5,6,7" => /ไม่เกิน 6 คน/ }.each do |children, message|
+      get hotels_path(search(children: children))
+      assert_select "#children_error", text: message
+    end
+  end
+
+  # Stands in for the connection of the real LiteAPI provider.
+  class FakeLiteAPI
+    attr_reader :bodies
+
+    def initialize = @bodies = []
+
+    def post(_url, body:, **)
+      @bodies << body
+      { "data" => [ { "hotelId" => "lp1", "roomTypes" => [ { "offerId" => "o", "offerRetailRate" => { "amount" => 8000, "currency" => "THB" }, "rates" => [ { "name" => "Deluxe" } ] } ] } ],
+        "hotels" => [ { "id" => "lp1", "name" => "Thee Bangkok", "rating" => 8.6 } ] }
+    end
+  end
+
+  def with_liteapi
+    fake = FakeLiteAPI.new
+    TravelRadar.configure { |config| config.provider :liteapi, api_key: "lite", http: fake, enabled: true }
+    yield fake
+  ensure
+    TravelRadar.configure { |config| config.provider :liteapi, enabled: false }
+  end
+
+  test "LiteAPI is asked around the place, and shares an offer with the same hotel elsewhere" do
+    FakePlatform.answer = ->(_) { [ room(hotel_id: "Chg_a-1", website: "https://thee.example") ] }
+    with_liteapi do |fake|
+      results(children: "7")
+
+      assert_equal [ 7.9, 98.3, 20_000, "TH", [ { adults: 2, children: [ 7 ] } ] ],
+                   fake.bodies.first.values_at(:latitude, :longitude, :radius, :guestNationality, :occupancies)
+      assert_equal "ภูเก็ต", FakePlatform.queries.first.city
+      assert_select ".offer", 1
+      assert_select ".offer[data-rating='0.86'] .price > strong", text: "฿8,000"
+      assert_select ".price span", text: "ราคาจาก LiteAPI จองผ่านหน้านี้ไม่ได้"
+      assert_select ".price span", text: "Google Hotels ฿9,000"
+      assert_select ".offer a[href='https://thee.example']"
+      assert_select "turbo-frame#prices_Chg_a-1 a.compare", 1
+      assert_select ".hint a", text: "© OpenStreetMap contributors"
+
+      prices
+      assert_equal 1, fake.bodies.size, "it cannot be asked about one hotel"
+    end
+  end
+
+  test "a hotel of LiteAPI alone has no button that would waste a search" do
+    FakePlatform.answer = ->(_) { [] }
+    with_liteapi { results }
+
+    assert_select ".offer", 1
+    assert_select ".offer turbo-frame, .offer a", 0
+  end
+
+  test "without the coordinates of the place the others still answer" do
+    with_liteapi do |fake|
+      results(place: "Atlantis")
+      assert_select ".hint", text: /ไม่ได้ค้น LiteAPI/
+      TravelRadar.directory.down = true
+      results
+      assert_select ".hint", text: /ไม่ได้ค้น LiteAPI/
+      assert_select ".offer", 1
+      assert_empty fake.bodies
+    end
+  end
+
   test "an offer with hardly any details, bad links and markup in its name is shown safely" do
     FakePlatform.answer = lambda do |_|
       [ room(name: "<script>alert(1)</script>", property_type: nil, nights: 1, website: "javascript:alert(1)", image_url: "http://img.example/a.jpg") ]

@@ -17,10 +17,13 @@ http://localhost:3000. After that, `bin/dev` is enough.
 
 | Variable | Meaning |
 |---|---|
-| `SERPAPI_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TRAVELPAYOUTS_TOKEN` | Keys of the platforms. At least one is needed. Hotels need `SERPAPI_API_KEY`: LiteAPI also asks for a country, which the page does not have. |
+| `SERPAPI_API_KEY`, `LITEAPI_API_KEY`, `DUFFEL_ACCESS_TOKEN`, `TRAVELPAYOUTS_TOKEN` | Keys of the platforms. At least one is needed. Hotels need one of the first two. |
 | `RADAR_PASSWORD` | Shared password, with any user name. Required in production. |
-| `RADAR_MONTHLY_SEARCHES` | Searches a month, flights, hotels and price comparisons together, before the app stops. 240 when not set. |
+| `RADAR_MONTHLY_SEARCHES` | Searches a month, flights, return flights, hotels and price comparisons together, before the app stops. 240 when not set. |
 | `SECRET_KEY_BASE` | Required in production. |
+
+With `LITEAPI_API_KEY` set, the place of a hotel search is looked up on OpenStreetMap ([ADR 0006](../docs/adr/0006-place-lookup.md)).
+LiteAPI sells through partners only, so its prices have no booking link.
 
 Without `RADAR_PASSWORD` the app is open to anyone who can reach it in development, so do not share your development server.
 
@@ -49,7 +52,7 @@ The second command starts the image without any key and checks it. What the host
 - **HTTPS in front of the app.** The app speaks HTTP on `PORT` (3000 when not set) and trusts the host for the rest. The
   password travels with every request, so never open the port itself to the internet.
 - **One instance.** The count lives in SQLite, so a second instance would count on its own.
-- **Requests of 30 seconds.** A search can take 25.
+- **Requests of 40 seconds.** A search can take 25, and looking up a new place comes before it.
 
 It runs on our own server ([ADR 0005](../docs/adr/0005-own-server.md)). Put the secrets in a file there that only the owner
 can read (`chmod 600 radar.env`), never in the image:

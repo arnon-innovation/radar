@@ -1,0 +1,13 @@
+<div class="leg">
+  <div class="airline">
+    <strong><%= leg.segments.map { |s| s.airline_name || s.airline_code }.compact.uniq.join(", ") %></strong>
+    <span><%= leg.segments.filter_map(&:flight_number).join(", ") %></span>
+    <% operators = leg.segments.filter_map { |s| s.operating_airline unless s.operating_airline == s.airline_name }.uniq %>
+    <% if operators.any? %><span>บินโดย <%= operators.join(", ") %></span><% end %>
+  </div>
+  <div class="times">
+    <strong><%= leg.departs_at[11, 5] %> <%= leg.origin %> – <%= leg.arrives_at&.slice(11, 5) %> <%= leg.destination %></strong>
+    <% if days_later(leg) %><small><%= days_later(leg) %></small><% end %>
+    <span><%= [ l(Date.parse(leg.departs_at[0, 10])), duration(leg.duration_minutes), stops(leg) ].compact.join(" · ") %></span>
+  </div>
+</div>

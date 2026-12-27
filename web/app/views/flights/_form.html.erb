@@ -17,12 +17,18 @@
       <%= render "searches/error", search: search, name: name %>
     </div>
   <% end %>
-  <div class="field">
+  <div class="field narrow">
     <%= form.label :adults, "ผู้ใหญ่" %>
     <%= form.select :adults, options_for_select((1..9).map { |n| [ "#{n} คน", n ] }, search.adults) %>
     <%= render "searches/error", search: search, name: :adults %>
   </div>
-  <div class="field">
+  <div class="field narrow">
+    <%= form.label :children, "อายุเด็ก (ถ้ามี)" %>
+    <%= form.text_field :children, value: search.children, maxlength: 40, placeholder: "เช่น 5, 8", autocomplete: "off",
+          aria: { invalid: search.errors[:children].any?, describedby: "children_error" } %>
+    <%= render "searches/error", search: search, name: :children %>
+  </div>
+  <div class="field narrow">
     <%= form.label :cabin, "ชั้นโดยสาร" %>
     <%= form.select :cabin, options_for_select(FlightSearch::CABINS.invert.to_a, search.cabin) %>
     <%= render "searches/error", search: search, name: :cabin %>

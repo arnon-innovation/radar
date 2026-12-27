@@ -45,6 +45,15 @@ class ConfigurationTest < RadarTest
     assert_equal "BKK", flight_query(from: " bkk ").from
   end
 
+  def test_return_flights_are_only_asked_for_an_offer_that_misses_them
+    offer = TravelRadar::FlightOffer.new(provider: :serpapi, id: "dep", price: nil, legs: [], missing_return: true)
+    assert_same offer, flight_query(return_on: BACK, outbound: offer).outbound
+    [{ outbound: offer }, { return_on: BACK, outbound: "dep" }, { return_on: BACK, outbound: offer.with(id: nil) },
+     { return_on: BACK, outbound: offer.with(missing_return: false) }].each do |change|
+      assert_raises(TravelRadar::InvalidQuery, change.inspect) { flight_query(**change) }
+    end
+  end
+
   def test_bad_hotel_searches
     [{ city: " " }, { check_out: DEPART }, { country: "Thailand" }, { rooms: [] }, { adults: 0 }, { radius: 0 },
      { nationality: "THA" }, { hotel_ids: { serpapi: "" } }, { hotel_ids: { serpapi: nil } }].each do |change|

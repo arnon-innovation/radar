@@ -20,7 +20,7 @@ module Searching
     return redirect_to({ action: :index, params: search_params }) unless turbo_frame_request?
 
     @search = kind.new(params.permit(*kind.attribute_names))
-    return render_problem("ข้อมูลค้นหาไม่ถูกต้อง ลองค้นใหม่") if @search.invalid?
+    return render_problem(@search.errors[:base].first || "ข้อมูลค้นหาไม่ถูกต้อง ลองค้นใหม่") if @search.invalid?
 
     @outcome = @search.outcome
   rescue LiveSearch::LimitReached
