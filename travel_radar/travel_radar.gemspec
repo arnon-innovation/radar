@@ -8,7 +8,8 @@ Gem::Specification.new do |spec|
   spec.authors = ["Arnon Hongklay"]
   spec.summary = "Search flights and hotels across several travel platforms with one call."
   spec.description = "Queries Duffel, Travelpayouts (Aviasales), LiteAPI and SerpApi (Google Flights and " \
-                     "Google Hotels) in parallel, normalizes the offers and compares their prices."
+                     "Google Hotels) in parallel, normalizes the offers and compares their prices. Also lists " \
+                     "airports, airlines and hotels from open data, without a key."
   spec.license = "MIT"
   spec.homepage = "https://github.com/arnon-innovation/radar"
   spec.required_ruby_version = ">= 3.2"

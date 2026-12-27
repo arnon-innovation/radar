@@ -28,7 +28,7 @@ require "travel_radar"
 # Keys come from the environment variables above, or from here.
 TravelRadar.configure do |config|
   config.provider :duffel, api_key: "..."
-  config.provider :serpapi, enabled: false
+  config.provider :travelpayouts, enabled: false # leave a platform out, even when it has a key
   config.timeout = 25 # seconds, for the whole search
 end
 
@@ -44,8 +44,8 @@ hotels.groups.each do |group| # the same hotel on several platforms
   puts "#{group.best.name}: #{group.offers.map { |o| "#{o.seller} #{o.price}" }.join(", ")}"
 end
 
-# The booking sites of one hotel. This is another search, so it uses quota again.
-offer = hotels.first
+# The booking sites of one hotel, from Google Hotels only. This is another search, so it uses quota again.
+offer = hotels.find { |found| found.provider == :serpapi }
 TravelRadar.hotels(city: "Bangkok", country: "TH", check_in: "2027-02-01", check_out: "2027-02-03", currency: "THB",
                    hotel_ids: { offer.provider => offer.hotel_id })
            .each { |site| puts "#{site.seller} #{site.price} #{site.booking_url}" }
@@ -70,13 +70,13 @@ Google shows prices as seen from the United States unless you set a country:
 
 ## Lists without prices, free
 
-Airports, airlines and hotels from open data. No key and no quota:
+Airports, airlines, places and hotels from open data. No key and no quota:
 
 ```ruby
 directory = TravelRadar.directory
 
 directory.airports("bangkok").map(&:iata_code)  # ["BKK", "DMK"]
-directory.airports("TYO")                       # the airports of Tokyo
+directory.airports("TYO")                       # the airports of Tokyo first, then weaker matches
 directory.airline("TG").name                    # "Thai Airways"
 directory.airlines(country: "TH")
 directory.place("ภูเก็ต")                        # coordinates and size of a city or district, in any language, or nil
